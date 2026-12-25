@@ -1,8 +1,14 @@
 # Scan results (user-specific, never commit)
 scan-results/
 
-# Node (node_modules IS committed because gemini extensions install is a file copy — no npm install hook)
-# If you add dependencies, commit node_modules/
+# Node (v4.0+ has zero runtime dependencies — never commit node_modules)
+node_modules/
+
+# Build / docs artifacts (anchored so nested paths aren't silently ignored)
+/dist/
+/build/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
 
 # OS
 .DS_Store
@@ -17,6 +23,4 @@ venv/
 __pycache__/
 *.pyc
 *.egg-info/
-dist/
-build/
 .eggs/

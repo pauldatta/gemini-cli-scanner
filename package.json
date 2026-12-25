@@ -1,7 +1,7 @@
 {
   "name": "gemini-cli-scanner",
-  "version": "3.6.0",
-  "description": "Scan Gemini CLI and Claude Code environments to discover patterns and suggest reusable skills",
+  "version": "4.0.0",
+  "description": "Zero-dependency security, maturity, and ecosystem auditor for Gemini CLI, Claude Code, Antigravity, Cursor, Codex, Copilot, and modern AI coding tools",
   "main": "scanner.js",
   "bin": {
     "gemini-cli-scanner": "tui.js"
@@ -10,6 +10,12 @@
     "scanner.js",
     "tui.js",
     "lib/",
+    "lib/reporters/",
+    "lib/scoring.js",
+    "lib/gemini-client.js",
+    "lib/privacy.js",
+    "lib/diff.js",
+    "lib/doctor.js",
     "README.md",
     "LICENSE"
   ],
@@ -18,6 +24,7 @@
     "scan": "node scanner.js",
     "scan:no-ai": "node scanner.js --skip-suggestions",
     "scan:repos": "node scanner.js --repos",
+    "doctor": "node scanner.js doctor",
     "dashboard": "node scanner.js dashboard",
     "version": "node scanner.js --version",
     "test": "node --test test/*.test.js"
@@ -27,6 +34,9 @@
     "gemini-cli-extension",
     "scanner",
     "ai-tools",
+    "mcp",
+    "security",
+    "sarif",
     "tui",
     "terminal"
   ],
@@ -40,7 +50,5 @@
   "engines": {
     "node": ">=18.0.0"
   },
-  "dependencies": {
-    "@google/genai": "^1.51.0"
-  }
+  "dependencies": {}
 }

@@ -1,8 +1,13 @@
-# Don't ship test fixtures or scan results to npm
+# Don't ship test fixtures, docs site, or scan results to npm
 test/
+docs/
+promo/
+reports/
 scan-results/
+.github/
 .gitignore
 CHANGELOG.md
+CONTRIBUTING.md
 Makefile
 scanner-GEMINI.md
 skills/
