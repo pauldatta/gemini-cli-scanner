@@ -4,459 +4,1829 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Team Scanner Dashboard</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#0f1117;--card:#1a1d2e;--card-hover:#222640;--border:#2a2e42;--text:#e4e4e7;--text-muted:#8b8fa3;--accent:#4285f4;--accent-glow:rgba(66,133,244,.15);--green:#34a853;--yellow:#fbbc04;--red:#ea4335;--blue:#4285f4;--orange:#fa7b17;--purple:#a142f4}
-body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
-.mono{font-family:'Roboto Mono',monospace}
+<style nonce="__CSP_NONCE__">
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1017;
+  --surface:#141824;
+  --card:#181d2c;
+  --card-hover:#20263a;
+  --border:#2a3147;
+  --border-strong:#3a4463;
+  --text:#edf0f7;
+  --text-muted:#9ca4bc;
+  --accent:#6ea8fe;
+  --accent-bright:#9ec5fe;
+  --accent-soft:rgba(110,168,254,.18);
+  --green:#4ade80;
+  --green-soft:rgba(74,222,128,.18);
+  --blue:#6ea8fe;
+  --blue-soft:rgba(110,168,254,.18);
+  --yellow:#facc15;
+  --yellow-soft:rgba(250,204,21,.18);
+  --orange:#fb923c;
+  --orange-soft:rgba(251,146,60,.18);
+  --red:#f87171;
+  --red-soft:rgba(248,113,113,.18);
+  --purple:#c084fc;
+  --purple-soft:rgba(192,132,252,.18);
+  --btn-bg:#2563eb;
+  --btn-hover:#3b82f6;
+  --shadow:0 8px 24px rgba(0,0,0,.35);
+  --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+[data-theme="light"]{
+  --bg:#f4f6fa;
+  --surface:#ffffff;
+  --card:#ffffff;
+  --card-hover:#f1f5fd;
+  --border:#dbe1ec;
+  --border-strong:#b8c4d9;
+  --text:#111827;
+  --text-muted:#4b5563;
+  --accent:#1d4ed8;
+  --accent-bright:#1e40af;
+  --accent-soft:rgba(29,78,216,.12);
+  --green:#15803d;
+  --green-soft:rgba(21,128,61,.14);
+  --blue:#1d4ed8;
+  --blue-soft:rgba(29,78,216,.13);
+  --yellow:#a16207;
+  --yellow-soft:rgba(161,98,7,.14);
+  --orange:#c2410c;
+  --orange-soft:rgba(194,65,12,.14);
+  --red:#b91c1c;
+  --red-soft:rgba(185,28,28,.13);
+  --purple:#7e22ce;
+  --purple-soft:rgba(126,34,206,.13);
+  --btn-bg:#1d4ed8;
+  --btn-hover:#1e40af;
+  --shadow:0 8px 24px rgba(15,23,42,.12);
+}
+body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5;-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--font-mono)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* Header */
-header{display:flex;align-items:center;justify-content:space-between;padding:16px 32px;border-bottom:1px solid var(--border);background:#12141f}
-header h1{font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px}
-header .meta{color:var(--text-muted);font-size:13px;display:flex;align-items:center;gap:16px}
-.sync-btn{background:var(--accent);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s}
-.sync-btn:hover{background:#5a9bf6;transform:translateY(-1px)}
-.sync-btn.syncing{opacity:.6;pointer-events:none}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+header{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 28px;border-bottom:1px solid var(--border);background:var(--surface)}
+.brand{display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.version-pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+header .meta{color:var(--text-muted);font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--card);color:var(--text);padding:7px 12px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;font-family:var(--font-sans);transition:background .15s,border-color .15s,transform .15s}
+.btn:hover{border-color:var(--accent);background:var(--card-hover)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-primary{background:var(--btn-bg);border-color:var(--btn-bg);color:#fff}
+.btn-primary:hover{background:var(--btn-hover);border-color:var(--btn-hover);transform:translateY(-1px)}
+.btn-primary.syncing{opacity:.65;pointer-events:none}
+.btn-assemble{background:linear-gradient(135deg,var(--btn-bg),#7c3aed);border:none;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600}
+.btn-assemble:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-assemble:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
+.btn-sm{padding:4px 9px;font-size:12px}
+
+/* Toast */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:360px}
+.toast{padding:11px 16px;border-radius:8px;font-size:13px;font-weight:500;background:var(--card);border:1px solid var(--border-strong);color:var(--text);box-shadow:var(--shadow);display:flex;align-items:center;gap:8px}
+.toast.error{border-color:var(--red);color:var(--red)}
+.toast.success{border-color:var(--green);color:var(--green)}
+.toast.warn{border-color:var(--orange);color:var(--orange)}
 
 /* Layout */
-main{padding:24px 32px;max-width:1400px;margin:0 auto}
-.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+main{padding:24px 28px 48px;max-width:1440px;margin:0 auto}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
 
-/* Cards */
-.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;transition:all .2s}
-.card:hover{border-color:#3a3e52}
-.card h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:12px}
-.card .big{font-size:32px;font-weight:700}
-.card .sub{font-size:13px;color:var(--text-muted);margin-top:4px}
+/* KPI Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px 20px;transition:border-color .15s}
+.card:hover{border-color:var(--border-strong)}
+.card h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:10px;font-weight:600}
+.card .big{font-size:30px;font-weight:700;line-height:1.15;display:flex;align-items:baseline;gap:6px}
+.card .big-unit{font-size:15px;font-weight:500;color:var(--text-muted)}
+.card .sub{font-size:12.5px;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.kpi-ok{color:var(--green)}
+.kpi-warn{color:var(--orange)}
+.kpi-crit{color:var(--red)}
 
-/* Section */
-.section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px;margin-bottom:24px}
-.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.section h2{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
-.badge{background:var(--accent-glow);color:var(--accent);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500}
+/* Sections */
+.section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:22px 24px;margin-bottom:24px}
+.section-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.section h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.section-sub{font-size:12.5px;color:var(--text-muted)}
+.subhead{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin:16px 0 8px;font-weight:600}
+.subhead.first{margin-top:0}
+.badge{background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;display:inline-flex;align-items:center}
+.badge-warn{background:var(--orange-soft);color:var(--orange)}
+.badge-crit{background:var(--red-soft);color:var(--red)}
+.badge-ok{background:var(--green-soft);color:var(--green)}
+.badge-muted{background:var(--surface);border:1px solid var(--border);color:var(--text-muted)}
+
+/* Tabs */
+.tabs{display:inline-flex;gap:4px;background:var(--bg);padding:4px;border-radius:8px;border:1px solid var(--border)}
+.tab-btn{background:transparent;border:none;color:var(--text-muted);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12.5px;font-weight:600;font-family:var(--font-sans);transition:all .15s}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 
 /* Tables */
+.table-wrap{width:100%;overflow-x:auto}
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);padding:8px 12px;border-bottom:1px solid var(--border)}
-td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
-tr:hover{background:var(--card-hover)}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text)}
+.sort-ind{margin-left:4px;font-size:10px;color:var(--accent)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tbody tr:hover{background:var(--card-hover)}
 tr.clickable{cursor:pointer}
+tr.detail-row{display:none}
+tr.detail-row.open{display:table-row}
+tr.detail-row:hover{background:transparent}
+tr.highlight-row{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 
-/* Progress bars */
-.bar-track{width:100px;height:6px;background:#252840;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:8px}
-.bar-fill{height:100%;border-radius:3px;transition:width .4s ease}
+/* Progress / Distribution bars (valid CSS soft tints) */
+.dist-list{display:flex;flex-direction:column;gap:9px}
+.dist-row{display:flex;align-items:center;gap:12px;font-size:13px}
+.dist-label{min-width:150px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.dist-track{flex:1;height:24px;background:var(--bg);border:1px solid var(--border);border-radius:6px;overflow:hidden;position:relative;display:flex;align-items:center}
+.dist-fill{height:100%;border-radius:5px;transition:width .35s ease;min-width:0}
+.dist-fill.green{background:var(--green-soft);border-right:2px solid var(--green)}
+.dist-fill.blue{background:var(--blue-soft);border-right:2px solid var(--blue)}
+.dist-fill.yellow{background:var(--yellow-soft);border-right:2px solid var(--yellow)}
+.dist-fill.orange{background:var(--orange-soft);border-right:2px solid var(--orange)}
+.dist-fill.red{background:var(--red-soft);border-right:2px solid var(--red)}
+.dist-fill.accent{background:var(--accent-soft);border-right:2px solid var(--accent)}
+.dist-val{position:absolute;left:10px;font-size:12px;font-weight:600}
+.dist-val.green{color:var(--green)}
+.dist-val.blue{color:var(--blue)}
+.dist-val.yellow{color:var(--yellow)}
+.dist-val.orange{color:var(--orange)}
+.dist-val.red{color:var(--red)}
+.dist-val.accent{color:var(--accent)}
+.dist-val.muted{color:var(--text-muted)}
 
-/* Maturity pills */
-.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500}
-.pill.expert{background:rgba(52,168,83,.15);color:var(--green)}
-.pill.advanced{background:rgba(66,133,244,.15);color:var(--blue)}
-.pill.intermediate{background:rgba(251,188,4,.15);color:var(--yellow)}
-.pill.starting{background:rgba(234,67,53,.15);color:var(--red)}
+.bar-track{width:100px;height:6px;background:var(--bg);border:1px solid var(--border);border-radius:3px;overflow:hidden;flex-shrink:0}
+.bar-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .3s ease}
 
-/* Trend */
-.trend-up{color:var(--green)}.trend-down{color:var(--red)}.trend-flat{color:var(--text-muted)}
-.stale-badge{color:var(--orange);font-size:11px;margin-left:4px}
+/* Pills */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.expert{background:var(--green-soft);color:var(--green)}
+.pill.advanced{background:var(--blue-soft);color:var(--blue)}
+.pill.intermediate{background:var(--yellow-soft);color:var(--yellow)}
+.pill.starting{background:var(--red-soft);color:var(--red)}
+.pill.unknown{background:var(--surface);border:1px solid var(--border);color:var(--text-muted)}
+.pill-sm{font-size:11px;padding:2px 7px}
 
-/* Checkboxes */
-.check-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.sev-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.sev-pill.critical{background:var(--red-soft);color:var(--red)}
+.sev-pill.warning{background:var(--orange-soft);color:var(--orange)}
+.sev-pill.info{background:var(--blue-soft);color:var(--blue)}
+
+/* Trend & stale */
+.trend-up{color:var(--green);font-weight:600}
+.trend-down{color:var(--red);font-weight:600}
+.trend-flat{color:var(--text-muted)}
+.stale-badge{color:var(--orange);font-size:11px;font-weight:600;margin-left:6px}
+
+/* Clickable count triggers */
+.count-link{background:none;border:none;border-bottom:1px dashed currentColor;color:inherit;font:inherit;cursor:pointer;padding:0;transition:opacity .15s}
+.count-link.accent{color:var(--accent)}
+.count-link:hover{opacity:.8}
+.count-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Hygiene grid */
+.hygiene-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+.hygiene-tile{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.hygiene-tile .ht-label{font-size:11.5px;color:var(--text-muted);margin-bottom:4px}
+.hygiene-tile .ht-val{font-size:20px;font-weight:700}
+
+/* Trend SVG container */
+.trend-chart-wrap{width:100%;overflow-x:auto}
+.trend-svg{width:100%;height:190px;display:block}
+.trend-legend{display:flex;gap:16px;font-size:12px;color:var(--text-muted);align-items:center}
+.legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+.legend-dot.score{background:var(--accent)}
+.legend-dot.crit{background:var(--red)}
+
+/* Matrix */
+.matrix-table th{font-size:11px;text-align:center}
+.matrix-table th:first-child,.matrix-table td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:2}
+.matrix-table td{text-align:center}
+.cell-yes{color:var(--green);font-weight:700}
+.cell-no{color:var(--text-muted);opacity:.45}
+.cell-miss{display:inline-block;padding:2px 6px;border-radius:4px;background:var(--orange-soft);color:var(--orange);font-size:11px;font-weight:600}
+
+/* Standardization sliders & checklists */
+.slider-bar{display:flex;flex-wrap:wrap;gap:20px;align-items:center;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:14px}
+.slider-ctrl{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--text-muted)}
+.slider-ctrl strong{color:var(--text);min-width:36px}
+.slider-ctrl input[type="range"]{accent-color:var(--accent);width:120px}
+.check-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
 .check-row:last-child{border-bottom:none}
-.check-row label{flex:1;display:flex;align-items:center;gap:12px;cursor:pointer;font-size:13px}
-.check-row .adoption{color:var(--text-muted);font-size:12px;min-width:60px}
-input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.check-row label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px}
+.check-row input[type="checkbox"]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+.check-row .adoption{color:var(--accent);font-size:12px;min-width:90px;text-align:right}
+.toolkit-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.toolkit-output{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;margin-top:14px;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;color:var(--text);display:none;max-height:360px;overflow:auto}
+.toolkit-output.visible{display:block}
 
-/* Assemble button */
-.assemble-btn{background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:12px;transition:all .2s}
-.assemble-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(66,133,244,.3)}
-.assemble-btn:disabled{opacity:.4;cursor:default;transform:none}
+/* Filter toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.input,.select{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:7px 11px;color:var(--text);font-size:13px;font-family:var(--font-sans)}
+.input:focus,.select:focus{outline:none;border-color:var(--accent)}
+.input::placeholder{color:var(--text-muted)}
+.toolbar .search-input{flex:1;min-width:200px}
 
-/* Detail panel */
-.detail-panel{background:#12141f;border:1px solid var(--border);border-radius:8px;padding:16px;margin:8px 0;display:none;animation:slideDown .2s ease}
-@keyframes slideDown{from{opacity:0;max-height:0}to{opacity:1;max-height:500px}}
-
-/* Toolkit output */
-.toolkit-output{background:#12141f;border:1px solid var(--border);border-radius:8px;padding:16px;margin-top:12px;white-space:pre-wrap;font-family:'Roboto Mono',monospace;font-size:12px;color:var(--text-muted);display:none}
+/* Detail drawer inside table */
+.detail-panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;margin:6px 0}
+.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.detail-list{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.detail-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sparkline-wrap{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.sparkline-svg{width:240px;height:44px;display:block}
 
 /* Empty state */
-.empty{text-align:center;padding:48px;color:var(--text-muted)}
-.empty .icon{font-size:48px;margin-bottom:16px}
-
-/* Distribution chart */
-.dist-row{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:13px}
-.dist-label{min-width:100px}
-.dist-bar{flex:1;height:20px;border-radius:4px;display:flex;align-items:center;padding-left:8px;font-size:11px;font-weight:500;min-width:0;transition:width .4s ease}
+.empty{text-align:center;padding:56px 24px;color:var(--text-muted)}
+.empty .icon{font-size:44px;margin-bottom:12px}
+.empty code{font-family:var(--font-mono);background:var(--surface);border:1px solid var(--border);padding:2px 6px;border-radius:4px;color:var(--text)}
 
 /* Flyout panel */
-.flyout-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:none;opacity:0;transition:opacity .2s}
-.flyout-overlay.open{display:block;opacity:1}
-.flyout{position:fixed;top:0;right:-400px;width:380px;height:100vh;background:var(--card);border-left:1px solid var(--border);z-index:101;transition:right .25s ease;display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.3)}
+.flyout-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none}
+.flyout-overlay.open{display:block}
+.flyout{position:fixed;top:0;right:-420px;width:400px;max-width:100vw;height:100vh;background:var(--surface);border-left:1px solid var(--border);z-index:101;transition:right .22s ease;display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .flyout.open{right:0}
-.flyout-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-.flyout-header h3{font-size:14px;font-weight:600}
-.flyout-close{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-muted);padding:4px 10px;cursor:pointer;font-size:13px;transition:all .2s}
-.flyout-close:hover{color:var(--text);border-color:var(--accent)}
+.flyout-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flyout-header h3{font-size:14px;font-weight:700;word-break:break-word}
 .flyout-search{padding:12px 20px;border-bottom:1px solid var(--border)}
-.flyout-search input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'Inter',sans-serif;outline:none}
-.flyout-search input:focus{border-color:var(--accent)}
-.flyout-search input::placeholder{color:var(--text-muted)}
+.flyout-search input{width:100%}
 .flyout-body{flex:1;overflow-y:auto;padding:8px 20px}
-.flyout-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+.flyout-item{width:100%;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);display:flex;align-items:center;gap:10px;padding:10px 4px;font-size:13px;font-family:var(--font-sans);cursor:pointer;text-align:left}
 .flyout-item:last-child{border-bottom:none}
-.flyout-item .fi-name{font-weight:500;flex:1}
+.flyout-item:hover{background:var(--card-hover)}
+.flyout-item .fi-name{font-weight:600;flex:1}
 .flyout-item .fi-meta{color:var(--text-muted);font-size:12px}
 .flyout-count{padding:12px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--text-muted);text-align:center}
 
-/* Clickable count badges */
-.count-link{color:var(--accent);cursor:pointer;border-bottom:1px dashed var(--accent);transition:all .15s}
-.count-link:hover{color:var(--accent-bright);border-color:var(--accent-bright)}
+/* Shortcuts hint */
+.kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4px;border:1px solid var(--border);background:var(--bg);color:var(--text-muted)}
+.footer-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--text-muted);padding-top:8px}
+
+/* Responsive */
+@media (max-width:1100px){
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .hygiene-grid{grid-template-columns:repeat(3,1fr)}
+  .detail-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  header{padding:12px 16px}
+  main{padding:16px 14px 40px}
+  .grid-4,.grid-2,.detail-grid{grid-template-columns:1fr}
+  .hygiene-grid{grid-template-columns:repeat(2,1fr)}
+  .section{padding:16px}
+  .dist-label{min-width:115px;font-size:12px}
+}
 </style>
 </head>
 <body>
 <header>
-  <h1>🏢 Team Scanner Dashboard</h1>
+  <div class="brand">
+    <h1>🏢 Team Scanner Dashboard</h1>
+    <span class="version-pill">v4.0</span>
+  </div>
   <div class="meta">
     <span id="meta-info"></span>
-    <button class="sync-btn" onclick="doSync()">🔄 Sync</button>
+    <div class="header-actions">
+      <button type="button" class="btn btn-sm" id="btn-export-csv" title="Export scorecards as CSV">⬇ CSV</button>
+      <button type="button" class="btn btn-sm" id="btn-export-json" title="Export dashboard data as JSON">⬇ JSON</button>
+      <button type="button" class="btn btn-sm" id="btn-export-md" title="Export team summary as Markdown">⬇ MD</button>
+      <button type="button" class="btn btn-sm" id="btn-theme" title="Toggle light/dark theme">🌙 Theme</button>
+      <button type="button" class="btn btn-primary" id="btn-sync" title="Sync source folder (shortcut: r)">🔄 Sync</button>
+    </div>
   </div>
 </header>
 
 <main id="app"></main>
 
-<!-- Flyout panel -->
-<div class="flyout-overlay" id="flyout-overlay" onclick="closeFlyout()"></div>
-<div class="flyout" id="flyout">
+<div class="flyout-overlay" id="flyout-overlay"></div>
+<aside class="flyout" id="flyout" aria-label="Reporter drilldown">
   <div class="flyout-header">
     <h3 id="flyout-title">Reporters</h3>
-    <button class="flyout-close" onclick="closeFlyout()">✕ Close</button>
+    <button type="button" class="btn btn-sm" id="flyout-close">✕ Close</button>
   </div>
-  <div class="flyout-search"><input id="flyout-filter" placeholder="Filter reporters..." oninput="filterFlyout()"></div>
+  <div class="flyout-search">
+    <input type="search" class="input" id="flyout-filter" placeholder="Filter reporters...">
+  </div>
   <div class="flyout-body" id="flyout-body"></div>
   <div class="flyout-count" id="flyout-count"></div>
-</div>
+</aside>
 
-<script>
+<div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+<script nonce="__CSP_NONCE__">
 /*__TEAM_DATA__*/
+(function () {
+  'use strict';
 
-let DATA = window.__TEAM_DATA__;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const TOOL_ICONS = {
+    'Gemini CLI': '💎',
+    'Claude Code': '🟣',
+    'Antigravity Desktop': '🚀',
+    'Antigravity CLI': '⚡',
+    'Antigravity IDE': '🧩',
+    'Jetski': '🌊',
+    'Agent Skills Hub': '📦',
+    'Cursor': '🖱️',
+    'Codex CLI': '🤖',
+    'GitHub Copilot': '🐙',
+    'Cline / Roo': '🦘',
+    'Continue': '🔄',
+    'Windsurf': '🏄',
+    'JetBrains AI': '🧠',
+    'OpenCode': '📟',
+    'Zed': '⚡',
+    'Aider': '🛠️',
+  };
 
-function render() {
-  const { state, dashboard } = DATA;
-  const app = document.getElementById('app');
+  let DATA = window.__TEAM_DATA__ || { state: { reporters: {}, known_report_ids: [] }, dashboard: null };
 
-  if (!dashboard || !dashboard.scorecards || dashboard.scorecards.length === 0) {
-    app.innerHTML = `<div class="empty"><div class="icon">📂</div><p>No reports found in source folder.<br>Drop <code>gemini-env-manifest.json</code> files into the source directory and click Sync.</p></div>`;
+  const uiState = {
+    activeEcoTab: 'detection', // 'detection' | 'tool-matrix' | 'gap-matrix'
+    skillThresholdPct: Math.round(((DATA.state?.config?.skill_promote_threshold ?? 0.5) * 100)),
+    mcpThresholdPct: Math.round(((DATA.state?.config?.mcp_baseline_threshold ?? 0.75) * 100)),
+    selectedSkills: new Set(),
+    selectedMcps: new Set(),
+    toolkitText: '',
+    searchQuery: '',
+    filterTier: 'all',
+    filterTool: 'all',
+    filterRisk: 'all',
+    sortKey: 'score',
+    sortDir: 'desc',
+    expandedLabels: new Set(),
+    flyoutReporters: [],
+  };
+
+  // ─── Pure DOM Helpers (Safe DOM APIs only) ───────────────────────
+
+  function el(tag, opts, ...children) {
+    const node = document.createElement(tag);
+    if (opts) {
+      if (opts.className) node.className = opts.className;
+      if (opts.id) node.id = opts.id;
+      if (opts.type) node.type = opts.type;
+      if (opts.value !== undefined) node.value = String(opts.value);
+      if (opts.placeholder) node.placeholder = opts.placeholder;
+      if (opts.title) node.title = opts.title;
+      if (opts.checked !== undefined) node.checked = Boolean(opts.checked);
+      if (opts.disabled !== undefined) node.disabled = Boolean(opts.disabled);
+      if (opts.min !== undefined) node.min = String(opts.min);
+      if (opts.max !== undefined) node.max = String(opts.max);
+      if (opts.step !== undefined) node.step = String(opts.step);
+      if (opts.colSpan !== undefined) node.colSpan = Number(opts.colSpan);
+      if (opts.attrs) {
+        for (const [k, v] of Object.entries(opts.attrs)) {
+          if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+        }
+      }
+      if (opts.dataset) {
+        for (const [k, v] of Object.entries(opts.dataset)) {
+          node.dataset[k] = String(v);
+        }
+      }
+      if (opts.style) {
+        Object.assign(node.style, opts.style);
+      }
+      if (opts.on) {
+        for (const [evt, fn] of Object.entries(opts.on)) {
+          node.addEventListener(evt, fn);
+        }
+      }
+    }
+    appendChildren(node, children);
+    return node;
+  }
+
+  function svgEl(tag, attrs, ...children) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+    }
+    appendChildren(node, children);
+    return node;
+  }
+
+  function appendChildren(parent, children) {
+    for (const child of children) {
+      if (child === null || child === undefined || child === false) continue;
+      if (Array.isArray(child)) {
+        appendChildren(parent, child);
+      } else if (child instanceof Node) {
+        parent.appendChild(child);
+      } else {
+        parent.appendChild(document.createTextNode(String(child)));
+      }
+    }
+  }
+
+  function countLink(text, title, reporters, extraClass) {
+    const list = Array.isArray(reporters) ? reporters : [];
+    if (!list.length) {
+      return el('span', { className: extraClass || '' }, text);
+    }
+    return el('button', {
+      type: 'button',
+      className: `count-link ${extraClass || ''}`.trim(),
+      on: { click: (e) => { e.stopPropagation(); showReporterPanel(title, list); } },
+    }, text);
+  }
+
+  // ─── Toast Notifications ─────────────────────────────────────────
+
+  function showToast(message, kind) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = el('div', { className: `toast ${kind || ''}`.trim() }, String(message));
+    container.appendChild(toast);
+    setTimeout(() => { toast.remove(); }, 3600);
+  }
+
+  // ─── Theme Toggle ────────────────────────────────────────────────
+
+  function initTheme() {
+    let saved = null;
+    try { saved = localStorage.getItem('gcs-dashboard-theme'); } catch { /* ignore */ }
+    const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    const theme = (saved === 'light' || saved === 'dark') ? saved : (prefersLight ? 'light' : 'dark');
+    applyTheme(theme);
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const btn = document.getElementById('btn-theme');
+    if (btn) btn.textContent = theme === 'light' ? '🌙 Dark' : '☀️ Light';
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const next = current === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    try { localStorage.setItem('gcs-dashboard-theme', next); } catch { /* ignore */ }
+  }
+
+  // ─── Formatting Helpers ──────────────────────────────────────────
+
+  function pillClass(label) {
+    if (!label) return 'unknown';
+    const l = String(label).toLowerCase();
+    if (l.includes('expert')) return 'expert';
+    if (l.includes('advanced')) return 'advanced';
+    if (l.includes('intermediate')) return 'intermediate';
+    if (l.includes('getting') || l.includes('start')) return 'starting';
+    return 'unknown';
+  }
+
+  function timeAgo(ts) {
+    if (!ts) return 'never';
+    const parsed = Date.parse(ts);
+    if (!Number.isFinite(parsed)) return 'unknown';
+    const ms = Date.now() - parsed;
+    if (ms < 0) return 'just now';
+    const mins = Math.floor(ms / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  }
+
+  function formatScore(scoreObj) {
+    const total = Number(scoreObj?.score ?? scoreObj?.total) || 0;
+    const max = Number(scoreObj?.max) || 100;
+    return `${total}/${max}`;
+  }
+
+  function getAdvWarnings(adv) {
+    return Number(adv?.warnings ?? adv?.warning) || 0;
+  }
+
+  // ─── Main Render ─────────────────────────────────────────────────
+
+  function render() {
+    const { state, dashboard } = DATA;
+    const app = document.getElementById('app');
+    app.replaceChildren();
     updateMeta(state);
-    return;
+
+    if (!dashboard || !Array.isArray(dashboard.scorecards) || dashboard.scorecards.length === 0) {
+      app.appendChild(
+        el('div', { className: 'empty' },
+          el('div', { className: 'icon' }, '📂'),
+          el('p', null,
+            'No reports found in source folder. Drop ',
+            el('code', null, 'gemini-env-manifest.json'),
+            ' files into the source directory and click Sync.'
+          )
+        )
+      );
+      return;
+    }
+
+    const d = dashboard;
+    app.appendChild(renderOverviewCards(d));
+
+    if (Array.isArray(d.trends) && d.trends.length > 0) {
+      app.appendChild(renderTeamTrends(d.trends));
+    }
+
+    app.appendChild(
+      el('div', { className: 'grid-2' },
+        renderMaturityDist(d.maturity, d.scorecards),
+        renderPolicyCompliance(d.policy_compliance, d.scorecards.length)
+      )
+    );
+
+    if (d.security_hygiene || (Array.isArray(d.top_findings) && d.top_findings.length > 0)) {
+      app.appendChild(renderSecurityHygiene(d.security_hygiene, d.top_findings, d.scorecards.length));
+    }
+
+    app.appendChild(renderEcosystemSection(d));
+    app.appendChild(renderStandardization(d.standardization, d.scorecards.length));
+
+    if (Array.isArray(d.tool_chains) && d.tool_chains.length > 0) {
+      app.appendChild(renderToolChains(d.tool_chains));
+    }
+
+    app.appendChild(renderScorecardsSection(d.scorecards, d.tool_ecosystem || []));
+
+    app.appendChild(
+      el('div', { className: 'footer-bar' },
+        el('span', null, '100% local analytics • zero external requests'),
+        el('span', null,
+          'Shortcuts: ',
+          el('span', { className: 'kbd' }, '/'), ' search  ',
+          el('span', { className: 'kbd' }, 'r'), ' sync  ',
+          el('span', { className: 'kbd' }, 'Esc'), ' close panel'
+        )
+      )
+    );
   }
 
-  const d = dashboard;
-  const s = d.standardization;
-
-  app.innerHTML = `
-    ${renderOverviewCards(d)}
-    <div class="grid-2">
-      ${renderMaturityDist(d.maturity)}
-      ${renderPolicyCompliance(d.policy_compliance, d.scorecards.length)}
-    </div>
-    ${renderToolEcosystem(d.tool_ecosystem, d.scorecards.length)}
-    ${renderStandardization(s, d.scorecards.length)}
-    ${renderToolChains(d.tool_chains)}
-    ${renderScorecards(d.scorecards)}
-  `;
-
-  updateMeta(state);
-}
-
-function updateMeta(state) {
-  const n = Object.keys(state.reporters).length;
-  const total = state.known_report_ids?.length || 0;
-  const lastSync = state.last_sync ? timeAgo(state.last_sync) : 'never';
-  document.getElementById('meta-info').textContent = `${n} reporters • ${total} reports • Synced ${lastSync}`;
-}
-
-function renderOverviewCards(d) {
-  const c = d.coverage;
-  const matClass = pillClass(d.maturity.avg_label);
-  return `<div class="grid-3">
-    <div class="card"><h3>Coverage</h3><div class="big">${c.total_reporters}</div><div class="sub">${c.total_scans} total scans${c.stale ? ` • ${c.stale} stale` : ''}</div></div>
-    <div class="card"><h3>Avg Maturity</h3><div class="big">${d.maturity.avg_score}<span style="font-size:16px;color:var(--text-muted)">/${d.maturity.avg_max}</span></div><div class="sub"><span class="pill ${matClass}">${d.maturity.avg_label}</span></div></div>
-    <div class="card"><h3>Top Risk</h3><div class="big" style="color:var(--orange)">${d.policy_compliance.yolo_unprotected.length}×</div><div class="sub">YOLO unprotected</div></div>
-  </div>`;
-}
-
-function renderMaturityDist(m) {
-  const tiers = [
-    { label: 'Expert', emoji: '🟢', color: 'var(--green)', count: m.distribution.Expert || 0 },
-    { label: 'Advanced', emoji: '🔵', color: 'var(--blue)', count: m.distribution.Advanced || 0 },
-    { label: 'Intermediate', emoji: '🟡', color: 'var(--yellow)', count: m.distribution.Intermediate || 0 },
-    { label: 'Getting Started', emoji: '🟠', color: 'var(--orange)', count: m.distribution['Getting Started'] || 0 },
-  ];
-  const max = Math.max(...tiers.map(t => t.count), 1);
-  const tierReporters = {};
-  for (const card of DATA.dashboard.scorecards || []) {
-    const t = card.maturity?.label || 'Getting Started';
-    if (!tierReporters[t]) tierReporters[t] = [];
-    tierReporters[t].push(card.label);
+  function updateMeta(state) {
+    const elMeta = document.getElementById('meta-info');
+    if (!elMeta) return;
+    const n = Object.keys(state?.reporters || {}).length;
+    const total = Array.isArray(state?.known_report_ids) ? state.known_report_ids.length : 0;
+    const lastSync = state?.last_sync ? timeAgo(state.last_sync) : 'never';
+    elMeta.textContent = `${n} reporter${n === 1 ? '' : 's'} • ${total} report${total === 1 ? '' : 's'} • Synced ${lastSync}`;
   }
-  const rows = tiers.map(t => {
-    const reps = tierReporters[t.label] || [];
-    const countHtml = reps.length ? `<span class="count-link" onclick="showReporterPanel('${t.label}', ${esc(JSON.stringify(reps))})">${t.count}</span>` : `${t.count}`;
-    return `<div class="dist-row">
-      <span class="dist-label">${t.emoji} ${t.label}</span>
-      <div class="dist-bar" style="background:${t.color}22;width:${Math.max((t.count/max)*100, t.count ? 15 : 0)}%"><span style="color:${t.color}">${countHtml}</span></div>
-    </div>`;
-  }).join('');
-  return `<div class="section"><h2>📊 Maturity Distribution</h2><div style="margin-top:12px">${rows}</div></div>`;
-}
 
-function renderPolicyCompliance(pc, n) {
-  const items = [
-    { label: 'YOLO unprotected', reporters: pc.yolo_unprotected, color: 'var(--red)' },
-    { label: 'No rm deny rule', reporters: pc.no_deny_rm, color: 'var(--orange)' },
-    { label: 'No mode-specific rules', reporters: pc.no_modes, color: 'var(--yellow)' },
-    { label: 'No policies at all', reporters: pc.no_policies, color: 'var(--red)' },
-  ];
-  const rows = items.map(item => {
-    const reps = item.reporters || [];
-    const countHtml = reps.length ? `<span class="count-link" onclick="showReporterPanel('${item.label}', ${esc(JSON.stringify(reps))})">${reps.length}/${n}</span>` : `${reps.length}/${n}`;
-    return `<div class="dist-row">
-      <span class="dist-label" style="min-width:160px">${reps.length > 0 ? '⚠️' : '✅'} ${item.label}</span>
-      <div class="dist-bar" style="background:${item.color}22;width:${Math.max((reps.length/n)*100, reps.length ? 15 : 0)}%">
-        <span style="color:${item.color}">${countHtml}</span>
-      </div>
-    </div>`;
-  }).join('');
-  return `<div class="section"><h2>🛡️ Policy Compliance</h2><div style="margin-top:12px">${rows}</div></div>`;
-}
+  // ─── Overview KPI Cards ──────────────────────────────────────────
 
-function renderToolEcosystem(tools, n) {
-  if (!tools || tools.length === 0) return '';
-  const ICONS = { 'Gemini CLI': '💎', 'Claude Code': '🟣', 'Antigravity': '🚀', 'Continue': '🔄', 'Windsurf': '🌊', 'JetBrains AI': '🧠', 'OpenCode': '📟' };
-  const max = Math.max(...tools.map(t => t.count), 1);
-  const rows = tools.map(t => {
-    const icon = ICONS[t.name] || '🔧';
-    const pct = Math.round(t.adoption * 100);
-    return `<div class="dist-row">
-      <span class="dist-label" style="min-width:120px">${icon} ${t.name}</span>
-      <div class="dist-bar" style="background:var(--accent)22;width:${Math.max((t.count/max)*100, 15)}%">
-        <span class="count-link" onclick="showReporterPanel('${esc(t.name)}', ${esc(JSON.stringify(t.reporters))})" style="color:var(--accent)">${t.count}/${n} (${pct}%)</span>
-      </div>
-    </div>`;
-  }).join('');
-  return `<div class="section">
-    <h2>🛠️ CLI Detection</h2>
-    <div style="margin-top:12px">${rows}</div>
-  </div>`;
-}
+  function renderOverviewCards(d) {
+    const c = d.coverage || { total_reporters: 0, total_scans: 0, stale: 0 };
+    const m = d.maturity || { avg_score: 0, avg_max: 100, avg_pct: 0, avg_label: 'Getting Started' };
+    const sh = d.security_hygiene || { total_critical: 0, total_warnings: 0, total_hardcoded_secrets: 0, top_risk: { label: 'All checks clear', count: 0, severity: 'ok', reporters: [] } };
+    const topRisk = sh.top_risk || { label: 'All checks clear', count: 0, severity: 'ok', reporters: [] };
+    const riskClass = topRisk.count === 0 ? 'kpi-ok' : (topRisk.severity === 'critical' ? 'kpi-crit' : 'kpi-warn');
 
-function renderStandardization(s, n) {
-  const skillRows = (s.skills || []).map(sk => `<div class="check-row">
-    <label><input type="checkbox" class="sel-skill" value="${esc(sk.name)}">
-    <span>📦 <strong>${esc(sk.name)}</strong></span></label>
-    <span class="adoption count-link" onclick="showReporterPanel('Skill: ${esc(sk.name)}', ${esc(JSON.stringify(sk.reporters||[]))})">${sk.count}/${n} (${Math.round(sk.adoption*100)}%)</span>
-    <div class="bar-track"><div class="bar-fill" style="width:${sk.adoption*100}%;background:var(--accent)"></div></div>
-  </div>`).join('') || '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No shared skills above threshold</div>';
+    const cardCoverage = el('div', { className: 'card' },
+      el('h3', null, 'Coverage'),
+      el('div', { className: 'big' }, String(Number(c.total_reporters) || 0)),
+      el('div', { className: 'sub' },
+        `${Number(c.total_scans) || 0} total scans`,
+        c.stale ? el('span', { className: 'badge badge-warn' }, `${Number(c.stale)} stale`) : null
+      )
+    );
 
-  const mcpRows = (s.mcp_servers || []).map(sv => `<div class="check-row">
-    <label><input type="checkbox" class="sel-mcp" value="${esc(sv.name)}">
-    <span>🔌 <strong>${esc(sv.name)}</strong></span></label>
-    <span class="adoption count-link" onclick="showReporterPanel('MCP: ${esc(sv.name)}', ${esc(JSON.stringify(sv.reporters||[]))})">${sv.count}/${n} (${Math.round(sv.adoption*100)}%)</span>
-    <span class="badge">${sv.status}</span>
-  </div>`).join('') || '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No MCP servers above threshold</div>';
+    const cardMaturity = el('div', { className: 'card' },
+      el('h3', null, 'Avg Maturity'),
+      el('div', { className: 'big' },
+        String(Number(m.avg_score) || 0),
+        el('span', { className: 'big-unit' }, `/${Number(m.avg_max) || 100}`)
+      ),
+      el('div', { className: 'sub' },
+        el('span', { className: `pill ${pillClass(m.avg_label)}` }, String(m.avg_label || 'Getting Started')),
+        m.avg_pct !== undefined ? el('span', null, `${Number(m.avg_pct) || 0}%`) : null
+      )
+    );
 
-  return `<div class="section">
-    <div class="section-header"><h2>🧰 Engineering Toolkit Candidates</h2></div>
-    <h3 style="font-size:12px;color:var(--text-muted);margin-bottom:8px">SKILLS TO STANDARDIZE</h3>
-    ${skillRows}
-    <h3 style="font-size:12px;color:var(--text-muted);margin:16px 0 8px">MCP SERVER BASELINE</h3>
-    ${mcpRows}
-    <button class="assemble-btn" onclick="doAssemble()">📋 Assemble Selected into Toolkit Spec</button>
-    <div class="toolkit-output" id="toolkit-output"></div>
-  </div>`;
-}
+    const secCritCount = Number(sh.total_critical) || 0;
+    const secWarnCount = Number(sh.total_warnings) || 0;
+    const cardSecurity = el('div', { className: 'card' },
+      el('h3', null, 'Advisory Findings'),
+      el('div', { className: `big ${secCritCount > 0 ? 'kpi-crit' : 'kpi-ok'}` },
+        String(secCritCount),
+        el('span', { className: 'big-unit' }, 'critical')
+      ),
+      el('div', { className: 'sub' },
+        `${secWarnCount} warnings`,
+        sh.total_hardcoded_secrets > 0
+          ? el('span', { className: 'badge badge-crit' }, `${Number(sh.total_hardcoded_secrets)} secrets`)
+          : null
+      )
+    );
 
-function renderToolChains(chains) {
-  if (!chains || chains.length === 0) return '';
-  const rows = chains.slice(0, 8).map(c => `<tr>
-    <td class="mono">${esc(c.chain)}</td>
-    <td>${c.occurrences}×</td>
-    <td><span class="count-link" onclick="showReporterPanel('Chain: ${esc(c.chain)}', ${esc(JSON.stringify(c.reporters||[]))})">${c.reporter_count} reporters</span></td>
-    <td>${c.reporter_count >= 3 ? '<span class="badge">automation candidate</span>' : ''}</td>
-  </tr>`).join('');
-  return `<div class="section">
-    <h2>🔗 Tool Chain Patterns</h2>
-    <table style="margin-top:12px"><thead><tr><th>Chain</th><th>Count</th><th>Spread</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-  </div>`;
-}
+    const riskBigText = topRisk.count > 0 ? `${Number(topRisk.count)}×` : '✓ 0';
+    const cardRisk = el('div', { className: 'card' },
+      el('h3', null, 'Top Risk'),
+      el('div', { className: `big ${riskClass}` },
+        topRisk.count > 0
+          ? countLink(riskBigText, `Top Risk: ${topRisk.label}`, topRisk.reporters)
+          : riskBigText
+      ),
+      el('div', { className: 'sub' }, String(topRisk.label || 'All checks clear'))
+    );
 
-function renderScorecards(cards) {
-  const rows = cards.map(c => {
-    const matClass = pillClass(c.maturity?.label);
-    const trendClass = c.trend === '↑' ? 'trend-up' : c.trend === '↓' ? 'trend-down' : 'trend-flat';
-    const delta = c.score_delta > 0 ? `+${c.score_delta}` : c.score_delta < 0 ? `${c.score_delta}` : '0';
-    return `<tr class="clickable" onclick="toggleDetail(this,'${esc(c.label)}')">
-      <td><strong>${esc(c.label)}</strong>${c.stale ? '<span class="stale-badge">⚠️ stale</span>' : ''}</td>
-      <td class="mono">${c.score?.total || 0}/${c.score?.max || 67}</td>
-      <td><span class="${trendClass}">${c.trend}${delta}</span></td>
-      <td><span class="pill ${matClass}">${c.maturity?.label || '?'}</span></td>
-      <td>${c.skills_count}</td>
-      <td>${c.mcp_count}</td>
-      <td>${c.policy_count}</td>
-      <td>${timeAgo(c.timestamp)}</td>
-    </tr><tr class="detail-row" style="display:none"><td colspan="8"><div class="detail-panel" id="detail-${esc(c.label)}"></div></td></tr>`;
-  }).join('');
-  return `<div class="section">
-    <h2>👥 Reporter Scorecards</h2>
-    <table style="margin-top:12px"><thead><tr><th>Reporter</th><th>Score</th><th>Trend</th><th>Maturity</th><th>Skills</th><th>MCP</th><th>Policies</th><th>Scanned</th></tr></thead><tbody>${rows}</tbody></table>
-  </div>`;
-}
-
-// ─── Interactions ────────────────────────────────────────────────────
-
-async function doSync() {
-  const btn = document.querySelector('.sync-btn');
-  btn.classList.add('syncing');
-  btn.textContent = '⏳ Syncing...';
-  try {
-    const res = await fetch('/api/sync', { method: 'POST' });
-    DATA = await res.json();
-    render();
-  } catch (e) {
-    console.error('Sync failed:', e);
+    return el('div', { className: 'grid-4' }, cardCoverage, cardMaturity, cardSecurity, cardRisk);
   }
-  btn.classList.remove('syncing');
-  btn.textContent = '🔄 Sync';
-}
 
-async function toggleDetail(row, label) {
-  const nextRow = row.nextElementSibling;
-  const panel = nextRow.querySelector('.detail-panel');
-  if (nextRow.style.display === 'table-row') {
-    nextRow.style.display = 'none';
-    panel.style.display = 'none';
-    return;
-  }
-  nextRow.style.display = 'table-row';
-  panel.style.display = 'block';
+  // ─── Team Trend Inline SVG Chart ─────────────────────────────────
 
-  const reporter = DATA.state.reporters[label];
-  if (!reporter) { panel.innerHTML = 'No data'; return; }
-  const scan = reporter.scans[0];
-  panel.innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-      <div><h3 style="font-size:12px;color:var(--text-muted);margin-bottom:8px">SKILLS</h3>
-        ${(scan.skills||[]).map(s => `<div style="font-size:13px;padding:2px 0">📦 ${esc(s.name)} <span style="color:var(--text-muted)">(${s.source})</span></div>`).join('') || 'None'}
-      </div>
-      <div><h3 style="font-size:12px;color:var(--text-muted);margin-bottom:8px">MCP SERVERS</h3>
-        ${(scan.mcp_servers||[]).map(s => `<div style="font-size:13px;padding:2px 0">🔌 ${esc(s)}</div>`).join('') || 'None'}
-      </div>
-    </div>
-    <div style="margin-top:12px"><h3 style="font-size:12px;color:var(--text-muted);margin-bottom:8px">ADVISORY</h3>
-      <span style="color:var(--red)">●</span> ${scan.advisory_counts?.critical||0} critical &nbsp;
-      <span style="color:var(--orange)">●</span> ${scan.advisory_counts?.warning||0} warnings &nbsp;
-      <span style="color:var(--blue)">●</span> ${scan.advisory_counts?.info||0} info
-    </div>`;
-}
+  function renderTeamTrends(trends) {
+    const W = 760;
+    const H = 180;
+    const padL = 42;
+    const padR = 24;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
 
-async function doAssemble() {
-  const skills = [...document.querySelectorAll('.sel-skill:checked')].map(c => c.value);
-  const mcp_servers = [...document.querySelectorAll('.sel-mcp:checked')].map(c => c.value);
-  if (skills.length === 0 && mcp_servers.length === 0) return;
-
-  const out = document.getElementById('toolkit-output');
-  out.style.display = 'block';
-  out.textContent = 'Generating toolkit specification...';
-
-  try {
-    const res = await fetch('/api/assemble', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ skills, mcp_servers }),
+    const svg = svgEl('svg', {
+      class: 'trend-svg',
+      viewBox: `0 0 ${W} ${H}`,
+      role: 'img',
+      'aria-label': 'Team maturity score trend over time',
     });
-    const data = await res.json();
-    out.textContent = data.toolkit || 'No output generated.';
-  } catch (e) {
-    out.textContent = 'Error: ' + e.message;
+
+    // Horizontal grid lines at 0%, 50%, 100%
+    for (const pct of [0, 50, 100]) {
+      const y = padT + plotH - (pct / 100) * plotH;
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: y, x2: W - padR, y2: y,
+        stroke: 'var(--border)', 'stroke-dasharray': pct === 0 ? 'none' : '4 4', 'stroke-width': 1,
+      }));
+      svg.appendChild(svgEl('text', {
+        x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 11,
+      }, `${pct}%`));
+    }
+
+    const n = trends.length;
+    const maxCrit = Math.max(...trends.map(t => Number(t.total_critical) || 0), 1);
+
+    const scorePts = trends.map((t, i) => {
+      const x = n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+      const pct = Math.max(0, Math.min(100, Number(t.avg_pct) || 0));
+      const y = padT + plotH - (pct / 100) * plotH;
+      return { x, y, t, pct };
+    });
+
+    if (n > 1) {
+      const areaD = [
+        `M ${scorePts[0].x} ${padT + plotH}`,
+        ...scorePts.map(p => `L ${p.x} ${p.y}`),
+        `L ${scorePts[n - 1].x} ${padT + plotH}`,
+        'Z',
+      ].join(' ');
+      svg.appendChild(svgEl('path', { d: areaD, fill: 'var(--accent-soft)' }));
+
+      const lineD = scorePts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      svg.appendChild(svgEl('path', {
+        d: lineD, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linejoin': 'round',
+      }));
+    }
+
+    // Critical line if any criticals exist
+    const anyCrit = trends.some(t => (Number(t.total_critical) || 0) > 0);
+    if (anyCrit && n > 1) {
+      const critPts = trends.map((t, i) => {
+        const x = padL + (i / (n - 1)) * plotW;
+        const val = Number(t.total_critical) || 0;
+        const y = padT + plotH - (val / maxCrit) * (plotH * 0.65);
+        return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
+      }).join(' ');
+      svg.appendChild(svgEl('path', {
+        d: critPts, fill: 'none', stroke: 'var(--red)', 'stroke-width': 1.75, 'stroke-dasharray': '5 3',
+      }));
+    }
+
+    // Data point dots + x labels
+    const labelStep = Math.max(1, Math.ceil(n / 8));
+    scorePts.forEach((p, i) => {
+      const dot = svgEl('circle', {
+        cx: p.x, cy: p.y, r: 4.5, fill: 'var(--accent)', stroke: 'var(--card)', 'stroke-width': 2,
+      }, svgEl('title', null, `${p.t.date}: Avg ${p.pct}% (${p.t.reporters_active} reporters, ${p.t.total_critical} critical)`));
+      svg.appendChild(dot);
+
+      if (i === 0 || i === n - 1 || i % labelStep === 0) {
+        svg.appendChild(svgEl('text', {
+          x: p.x, y: H - 8, 'text-anchor': 'middle', fill: 'var(--text-muted)', 'font-size': 11,
+        }, String(p.t.date).slice(5)));
+      }
+    });
+
+    const latest = trends[trends.length - 1];
+    const first = trends[0];
+    const deltaPct = n > 1 ? (Number(latest.avg_pct) || 0) - (Number(first.avg_pct) || 0) : 0;
+    const summaryText = n === 1
+      ? `Baseline captured on ${latest.date} (run additional scans over time to plot trajectory)`
+      : `${n} snapshots (${first.date} → ${latest.date}) • ${deltaPct >= 0 ? '+' : ''}${deltaPct}% maturity change`;
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' },
+        el('div', null,
+          el('h2', null, '📈 Team Maturity Trend'),
+          el('div', { className: 'section-sub' }, summaryText)
+        ),
+        el('div', { className: 'trend-legend' },
+          el('span', null, el('span', { className: 'legend-dot score' }), 'Avg Maturity %'),
+          anyCrit ? el('span', null, el('span', { className: 'legend-dot crit' }), 'Critical Findings') : null
+        )
+      ),
+      el('div', { className: 'trend-chart-wrap' }, svg)
+    );
   }
-}
 
-// ─── Helpers ─────────────────────────────────────────────────────────
+  // ─── Maturity Distribution & Policy Compliance ───────────────────
 
-function pillClass(label) {
-  if (!label) return 'starting';
-  const l = label.toLowerCase();
-  if (l.includes('expert')) return 'expert';
-  if (l.includes('advanced')) return 'advanced';
-  if (l.includes('intermediate')) return 'intermediate';
-  return 'starting';
-}
-
-function esc(s) {
-  if (!s) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
-function showReporterPanel(title, reporters) {
-  const overlay = document.getElementById('flyout-overlay');
-  const flyout = document.getElementById('flyout');
-  document.getElementById('flyout-title').textContent = title;
-  document.getElementById('flyout-filter').value = '';
-  window._flyoutReporters = reporters || [];
-  renderFlyoutList(reporters);
-  overlay.classList.add('open');
-  flyout.classList.add('open');
-  document.getElementById('flyout-filter').focus();
-}
-
-function closeFlyout() {
-  document.getElementById('flyout-overlay').classList.remove('open');
-  document.getElementById('flyout').classList.remove('open');
-}
-
-function filterFlyout() {
-  const q = document.getElementById('flyout-filter').value.toLowerCase();
-  const filtered = (window._flyoutReporters || []).filter(r => r.toLowerCase().includes(q));
-  renderFlyoutList(filtered);
-}
-
-function renderFlyoutList(reporters) {
-  const body = document.getElementById('flyout-body');
-  const scorecards = DATA.dashboard?.scorecards || [];
-  if (!reporters.length) {
-    body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted)">No reporters match</div>';
-    document.getElementById('flyout-count').textContent = '0 reporters';
-    return;
+  function renderBarRow(labelNodes, countText, widthPct, colorClass, panelTitle, reporters) {
+    const fill = el('div', {
+      className: `dist-fill ${colorClass}`,
+      style: { width: `${Math.max(0, Math.min(100, widthPct))}%` },
+    });
+    const valNode = el('span', { className: `dist-val ${reporters.length ? colorClass : 'muted'}` },
+      reporters.length ? countLink(countText, panelTitle, reporters) : countText
+    );
+    return el('div', { className: 'dist-row' },
+      el('span', { className: 'dist-label' }, labelNodes),
+      el('div', { className: 'dist-track' }, fill, valNode)
+    );
   }
-  body.innerHTML = reporters.map(r => {
-    const card = scorecards.find(c => c.label === r);
-    const score = card ? `${card.score?.total||0}/${card.score?.max||67}` : '—';
-    const mat = card?.maturity?.label || '?';
-    const matCls = pillClass(mat);
-    return `<div class="flyout-item">
-      <span class="fi-name">${esc(r)}</span>
-      <span class="fi-meta mono">${score}</span>
-      <span class="pill ${matCls}" style="font-size:11px;padding:2px 6px">${mat}</span>
-    </div>`;
-  }).join('');
-  document.getElementById('flyout-count').textContent = `${reporters.length} reporter${reporters.length !== 1 ? 's' : ''}`;
-}
 
-function timeAgo(ts) {
-  if (!ts) return 'never';
-  const ms = Date.now() - new Date(ts).getTime();
-  const mins = Math.floor(ms / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
+  function renderMaturityDist(m, scorecards) {
+    const dist = m?.distribution || {};
+    const tierReporters = new Map();
+    for (const card of scorecards) {
+      const t = card.maturity?.label || 'Getting Started';
+      if (!tierReporters.has(t)) tierReporters.set(t, []);
+      tierReporters.get(t).push(card.label);
+    }
 
-// ─── Init ────────────────────────────────────────────────────────────
-render();
+    const tiers = [
+      { label: 'Expert', emoji: '🟢', color: 'green', count: Number(dist.Expert) || 0 },
+      { label: 'Advanced', emoji: '🔵', color: 'blue', count: Number(dist.Advanced) || 0 },
+      { label: 'Intermediate', emoji: '🟡', color: 'yellow', count: Number(dist.Intermediate) || 0 },
+      { label: 'Getting Started', emoji: '🟠', color: 'orange', count: Number(dist['Getting Started']) || 0 },
+    ];
+    if ((Number(dist.Unknown) || 0) > 0) {
+      tiers.push({ label: 'Unknown', emoji: '⚪', color: 'accent', count: Number(dist.Unknown) });
+    }
+    const max = Math.max(...tiers.map(t => t.count), 1);
+
+    const list = el('div', { className: 'dist-list' },
+      tiers.map(t => {
+        const reps = tierReporters.get(t.label) || [];
+        const widthPct = t.count > 0 ? Math.max((t.count / max) * 100, 12) : 0;
+        return renderBarRow(`${t.emoji} ${t.label}`, `${t.count}`, widthPct, t.color, `Tier: ${t.label}`, reps);
+      })
+    );
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' }, el('h2', null, '📊 Maturity Distribution')),
+      list
+    );
+  }
+
+  function renderPolicyCompliance(pc, n) {
+    const safePc = pc || {};
+    const items = [
+      { label: 'YOLO unprotected', reporters: safePc.yolo_unprotected || [], color: 'red' },
+      { label: 'No rm deny rule', reporters: safePc.no_deny_rm || [], color: 'orange' },
+      { label: 'No mode-specific rules', reporters: safePc.no_modes || [], color: 'yellow' },
+      { label: 'No policies at all', reporters: safePc.no_policies || [], color: 'red' },
+    ];
+    const denom = Math.max(n, 1);
+
+    const list = el('div', { className: 'dist-list' },
+      items.map(item => {
+        const reps = item.reporters;
+        const widthPct = reps.length > 0 ? Math.max((reps.length / denom) * 100, 12) : 0;
+        const icon = reps.length > 0 ? '⚠️' : '✅';
+        return renderBarRow(
+          `${icon} ${item.label}`,
+          `${reps.length}/${n}`,
+          widthPct,
+          reps.length > 0 ? item.color : 'green',
+          `Policy Gap: ${item.label}`,
+          reps
+        );
+      })
+    );
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' }, el('h2', null, '🛡️ Policy Compliance')),
+      list
+    );
+  }
+
+  // ─── Security & MCP Hygiene Rollup ───────────────────────────────
+
+  function renderSecurityHygiene(sh, topFindings, n) {
+    const safeSh = sh || {};
+    const tiles = [
+      { label: 'Hardcoded Secrets', val: Number(safeSh.total_hardcoded_secrets) || 0, reps: safeSh.reporters_with_secrets || [], crit: true },
+      { label: 'Unpinned MCPs', val: Number(safeSh.total_unpinned_mcps) || 0, reps: safeSh.reporters_with_unpinned_mcps || [], crit: false },
+      { label: 'Broken MCP Paths', val: Number(safeSh.total_broken_mcp_paths) || 0, reps: safeSh.reporters_with_broken_mcp_paths || [], crit: false },
+      { label: 'Ungoverned MCPs', val: (safeSh.ungoverned_mcp_reporters || []).length, reps: safeSh.ungoverned_mcp_reporters || [], crit: false, suffix: `/${n}` },
+      { label: 'No Hooks', val: (safeSh.no_hooks_reporters || []).length, reps: safeSh.no_hooks_reporters || [], crit: false, suffix: `/${n}` },
+      { label: 'Low Memory (<2 tiers)', val: (safeSh.low_memory_tier_reporters || []).length, reps: safeSh.low_memory_tier_reporters || [], crit: false, suffix: `/${n}` },
+    ];
+
+    const tileGrid = el('div', { className: 'hygiene-grid' },
+      tiles.map(t => {
+        const valClass = t.val === 0 ? 'kpi-ok' : (t.crit ? 'kpi-crit' : 'kpi-warn');
+        const txt = `${t.val}${t.suffix || ''}`;
+        return el('div', { className: 'hygiene-tile' },
+          el('div', { className: 'ht-label' }, t.label),
+          el('div', { className: `ht-val ${valClass}` },
+            t.reps.length ? countLink(txt, `Hygiene: ${t.label}`, t.reps) : txt
+          )
+        );
+      })
+    );
+
+    let findingsBlock = null;
+    if (Array.isArray(topFindings) && topFindings.length > 0) {
+      const tbody = el('tbody', null,
+        topFindings.slice(0, 10).map(f =>
+          el('tr', null,
+            el('td', null, el('span', { className: `sev-pill ${f.severity || 'info'}` }, String(f.severity || 'info'))),
+            el('td', { className: 'mono' }, String(f.rule_id || '—')),
+            el('td', null, String(f.title || '')),
+            el('td', null,
+              countLink(
+                `${Number(f.count) || 0}/${n} (${Math.round((Number(f.adoption) || 0) * 100)}%)`,
+                `Finding: ${f.title}`,
+                f.reporters || [],
+                'accent'
+              )
+            )
+          )
+        )
+      );
+      findingsBlock = el('div', null,
+        el('div', { className: 'subhead' }, 'Top Recurring Advisory & Security Findings'),
+        el('div', { className: 'table-wrap' },
+          el('table', null,
+            el('thead', null,
+              el('tr', null,
+                el('th', null, 'Severity'),
+                el('th', null, 'Rule ID'),
+                el('th', null, 'Finding'),
+                el('th', null, 'Affected')
+              )
+            ),
+            tbody
+          )
+        )
+      );
+    }
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' },
+        el('h2', null, '🔒 Security & MCP Hygiene'),
+        el('span', { className: 'section-sub' }, 'Cross-team posture across MCP configs, secrets, hooks & memory tiers')
+      ),
+      tileGrid,
+      findingsBlock
+    );
+  }
+
+  // ─── AI Tool Ecosystem & Adoption Matrices (Tabbed) ──────────────
+
+  function renderEcosystemSection(d) {
+    const tools = Array.isArray(d.tool_ecosystem) ? d.tool_ecosystem : [];
+    const matrix = d.adoption_matrix || { tools: { columns: [], rows: [] }, baseline_skills: { columns: [], rows: [] }, baseline_mcps: { columns: [], rows: [] } };
+    const n = d.scorecards.length;
+
+    const tabs = el('div', { className: 'tabs', attrs: { role: 'tablist' } },
+      [
+        { id: 'detection', label: 'CLI Detection' },
+        { id: 'tool-matrix', label: 'Engineer × Tool Matrix' },
+        { id: 'gap-matrix', label: 'Standardization Gaps' },
+      ].map(tab =>
+        el('button', {
+          type: 'button',
+          className: `tab-btn ${uiState.activeEcoTab === tab.id ? 'active' : ''}`.trim(),
+          attrs: { role: 'tab', 'aria-selected': uiState.activeEcoTab === tab.id ? 'true' : 'false' },
+          on: { click: () => { uiState.activeEcoTab = tab.id; render(); } },
+        }, tab.label)
+      )
+    );
+
+    let bodyNode;
+    if (uiState.activeEcoTab === 'tool-matrix') {
+      bodyNode = renderToolMatrix(matrix.tools);
+    } else if (uiState.activeEcoTab === 'gap-matrix') {
+      bodyNode = renderGapMatrix(matrix.baseline_skills, matrix.baseline_mcps);
+    } else {
+      if (!tools.length) {
+        bodyNode = el('div', { className: 'section-sub' }, 'No AI coding tools detected in current manifests.');
+      } else {
+        const max = Math.max(...tools.map(t => Number(t.count) || 0), 1);
+        bodyNode = el('div', { className: 'dist-list' },
+          tools.map(t => {
+            const icon = TOOL_ICONS[t.name] || '🔧';
+            const pct = Math.round((Number(t.adoption) || 0) * 100);
+            const widthPct = Math.max(((Number(t.count) || 0) / max) * 100, 12);
+            return renderBarRow(
+              `${icon} ${t.name}`,
+              `${Number(t.count) || 0}/${n} (${pct}%)`,
+              widthPct,
+              'accent',
+              `Tool: ${t.name}`,
+              t.reporters || []
+            );
+          })
+        );
+      }
+    }
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' },
+        el('h2', null, '🛠️ AI Tool Ecosystem & Adoption Matrix'),
+        tabs
+      ),
+      bodyNode
+    );
+  }
+
+  function renderToolMatrix(toolMatrix) {
+    const cols = Array.isArray(toolMatrix?.columns) ? toolMatrix.columns : [];
+    const rows = Array.isArray(toolMatrix?.rows) ? toolMatrix.rows : [];
+    if (!cols.length || !rows.length) {
+      return el('div', { className: 'section-sub' }, 'Not enough tool data to build matrix.');
+    }
+    return el('div', { className: 'table-wrap' },
+      el('table', { className: 'matrix-table' },
+        el('thead', null,
+          el('tr', null,
+            el('th', null, 'Engineer'),
+            ...cols.map(c => el('th', null, `${TOOL_ICONS[c] || ''} ${c}`.trim())),
+            el('th', null, 'Total')
+          )
+        ),
+        el('tbody', null,
+          rows.map(r =>
+            el('tr', null,
+              el('td', null, el('strong', null, String(r.label))),
+              ...cols.map(c => el('td', null,
+                r.tools && r.tools[c]
+                  ? el('span', { className: 'cell-yes' }, '✓')
+                  : el('span', { className: 'cell-no' }, '·')
+              )),
+              el('td', { className: 'mono' }, String(Number(r.count) || 0))
+            )
+          )
+        )
+      )
+    );
+  }
+
+  function renderGapMatrix(skillGap, mcpGap) {
+    const blocks = [];
+    const specs = [
+      { title: 'Baseline MCP Server Gaps', data: mcpGap },
+      { title: 'Baseline Skill Gaps', data: skillGap },
+    ];
+    for (const spec of specs) {
+      const cols = Array.isArray(spec.data?.columns) ? spec.data.columns : [];
+      const rows = Array.isArray(spec.data?.rows) ? spec.data.rows : [];
+      if (!cols.length || !rows.length) continue;
+      blocks.push(
+        el('div', null,
+          el('div', { className: `subhead ${blocks.length === 0 ? 'first' : ''}`.trim() }, spec.title),
+          el('div', { className: 'table-wrap' },
+            el('table', { className: 'matrix-table' },
+              el('thead', null,
+                el('tr', null,
+                  el('th', null, 'Engineer'),
+                  ...cols.map(c => el('th', null, c)),
+                  el('th', null, 'Coverage')
+                )
+              ),
+              el('tbody', null,
+                rows.map(r =>
+                  el('tr', null,
+                    el('td', null, el('strong', null, String(r.label))),
+                    ...cols.map(c => el('td', null,
+                      r.items && r.items[c]
+                        ? el('span', { className: 'cell-yes' }, '✓')
+                        : el('span', { className: 'cell-miss' }, 'missing')
+                    )),
+                    el('td', { className: 'mono' }, `${Number(r.coverage_pct) || 0}%`)
+                  )
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+    if (!blocks.length) {
+      return el('div', { className: 'section-sub' }, 'No shared skills or MCP servers found to compare gaps.');
+    }
+    return el('div', null, blocks);
+  }
+
+  // ─── Engineering Toolkit Candidates (Interactive Thresholds) ─────
+
+  function renderStandardization(s, n) {
+    const allSkills = Array.isArray(s?.all_skills) ? s.all_skills : [];
+    const allMcps = Array.isArray(s?.all_mcp_servers) ? s.all_mcp_servers : [];
+
+    const skillRowsContainer = el('div', { id: 'std-skills-list' });
+    const mcpRowsContainer = el('div', { id: 'std-mcps-list' });
+
+    function populateStdLists() {
+      const sRatio = uiState.skillThresholdPct / 100;
+      const mRatio = uiState.mcpThresholdPct / 100;
+      const fSkills = allSkills.filter(sk => (Number(sk.adoption) || 0) >= sRatio);
+      const fMcps = allMcps.filter(sv => (Number(sv.adoption) || 0) >= mRatio);
+
+      skillRowsContainer.replaceChildren();
+      if (fSkills.length) {
+        for (const sk of fSkills) {
+          const pct = Math.round((Number(sk.adoption) || 0) * 100);
+          skillRowsContainer.appendChild(
+            el('div', { className: 'check-row' },
+              el('label', null,
+                el('input', {
+                  type: 'checkbox',
+                  checked: uiState.selectedSkills.has(sk.name),
+                  on: {
+                    change: (e) => {
+                      if (e.target.checked) uiState.selectedSkills.add(sk.name);
+                      else uiState.selectedSkills.delete(sk.name);
+                      updateAssembleControls();
+                    },
+                  },
+                }),
+                el('span', null, '📦 ', el('strong', null, String(sk.name)))
+              ),
+              el('span', { className: 'adoption' },
+                countLink(`${Number(sk.count) || 0}/${n} (${pct}%)`, `Skill: ${sk.name}`, sk.reporters || [], 'accent')
+              ),
+              el('div', { className: 'bar-track' },
+                el('div', { className: 'bar-fill', style: { width: `${pct}%` } })
+              )
+            )
+          );
+        }
+      } else {
+        skillRowsContainer.appendChild(el('div', { className: 'section-sub' }, 'No shared skills above current threshold.'));
+      }
+
+      mcpRowsContainer.replaceChildren();
+      if (fMcps.length) {
+        for (const sv of fMcps) {
+          const pct = Math.round((Number(sv.adoption) || 0) * 100);
+          mcpRowsContainer.appendChild(
+            el('div', { className: 'check-row' },
+              el('label', null,
+                el('input', {
+                  type: 'checkbox',
+                  checked: uiState.selectedMcps.has(sv.name),
+                  on: {
+                    change: (e) => {
+                      if (e.target.checked) uiState.selectedMcps.add(sv.name);
+                      else uiState.selectedMcps.delete(sv.name);
+                      updateAssembleControls();
+                    },
+                  },
+                }),
+                el('span', null, '🔌 ', el('strong', null, String(sv.name)))
+              ),
+              el('span', { className: 'adoption' },
+                countLink(`${Number(sv.count) || 0}/${n} (${pct}%)`, `MCP: ${sv.name}`, sv.reporters || [], 'accent')
+              ),
+              el('span', { className: 'badge' }, String(sv.status || 'emerging'))
+            )
+          );
+        }
+      } else {
+        mcpRowsContainer.appendChild(el('div', { className: 'section-sub' }, 'No MCP servers above current threshold.'));
+      }
+    }
+
+    const skillSliderVal = el('strong', null, `${uiState.skillThresholdPct}%`);
+    const mcpSliderVal = el('strong', null, `${uiState.mcpThresholdPct}%`);
+
+    const sliderBar = el('div', { className: 'slider-bar' },
+      el('label', { className: 'slider-ctrl' },
+        'Skill threshold:',
+        el('input', {
+          type: 'range', min: 0, max: 100, step: 5, value: uiState.skillThresholdPct,
+          on: {
+            input: (e) => {
+              uiState.skillThresholdPct = Number(e.target.value);
+              skillSliderVal.textContent = `${uiState.skillThresholdPct}%`;
+              populateStdLists();
+            },
+          },
+        }),
+        skillSliderVal
+      ),
+      el('label', { className: 'slider-ctrl' },
+        'MCP baseline:',
+        el('input', {
+          type: 'range', min: 0, max: 100, step: 5, value: uiState.mcpThresholdPct,
+          on: {
+            input: (e) => {
+              uiState.mcpThresholdPct = Number(e.target.value);
+              mcpSliderVal.textContent = `${uiState.mcpThresholdPct}%`;
+              populateStdLists();
+            },
+          },
+        }),
+        mcpSliderVal
+      )
+    );
+
+    populateStdLists();
+
+    const selCount = uiState.selectedSkills.size + uiState.selectedMcps.size;
+    const assembleBtn = el('button', {
+      type: 'button',
+      id: 'btn-assemble',
+      className: 'btn btn-assemble',
+      disabled: selCount === 0,
+      on: { click: doAssemble },
+    }, selCount > 0 ? `📋 Assemble Selected (${selCount}) into Toolkit Spec` : '📋 Select Candidates to Assemble');
+
+    const copyBtn = el('button', {
+      type: 'button',
+      id: 'btn-copy-toolkit',
+      className: 'btn',
+      style: { display: uiState.toolkitText ? 'inline-flex' : 'none' },
+      on: { click: copyToolkit },
+    }, '📄 Copy Markdown');
+
+    const dlBtn = el('button', {
+      type: 'button',
+      id: 'btn-dl-toolkit',
+      className: 'btn',
+      style: { display: uiState.toolkitText ? 'inline-flex' : 'none' },
+      on: { click: () => downloadFile('engineering-toolkit-spec.md', uiState.toolkitText, 'text/markdown;charset=utf-8') },
+    }, '⬇ Download .md');
+
+    const outBox = el('pre', {
+      id: 'toolkit-output',
+      className: `toolkit-output ${uiState.toolkitText ? 'visible' : ''}`.trim(),
+    }, uiState.toolkitText);
+
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' },
+        el('h2', null, '🧰 Engineering Toolkit Candidates'),
+        el('span', { className: 'section-sub' }, `${allSkills.length} skills • ${allMcps.length} MCP servers discovered`)
+      ),
+      sliderBar,
+      el('div', { className: 'subhead first' }, 'Skills to Standardize'),
+      skillRowsContainer,
+      el('div', { className: 'subhead' }, 'MCP Server Baseline'),
+      mcpRowsContainer,
+      el('div', { className: 'toolkit-actions' }, assembleBtn, copyBtn, dlBtn),
+      outBox
+    );
+  }
+
+  function updateAssembleControls() {
+    const btn = document.getElementById('btn-assemble');
+    if (!btn) return;
+    const selCount = uiState.selectedSkills.size + uiState.selectedMcps.size;
+    btn.disabled = selCount === 0;
+    btn.textContent = selCount > 0
+      ? `📋 Assemble Selected (${selCount}) into Toolkit Spec`
+      : '📋 Select Candidates to Assemble';
+  }
+
+  // ─── Tool Chain Patterns ─────────────────────────────────────────
+
+  function renderToolChains(chains) {
+    return el('section', { className: 'section' },
+      el('div', { className: 'section-header' }, el('h2', null, '🔗 Tool Chain Patterns')),
+      el('div', { className: 'table-wrap' },
+        el('table', null,
+          el('thead', null,
+            el('tr', null,
+              el('th', null, 'Chain'),
+              el('th', null, 'Count'),
+              el('th', null, 'Spread'),
+              el('th', null, 'Signal')
+            )
+          ),
+          el('tbody', null,
+            chains.slice(0, 8).map(c =>
+              el('tr', null,
+                el('td', { className: 'mono' }, String(c.chain || '')),
+                el('td', null, `${Number(c.occurrences) || 0}×`),
+                el('td', null,
+                  countLink(`${Number(c.reporter_count) || 0} reporters`, `Chain: ${c.chain}`, c.reporters || [], 'accent')
+                ),
+                el('td', null, (Number(c.reporter_count) || 0) >= 3 ? el('span', { className: 'badge' }, 'automation candidate') : '')
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+
+  // ─── Reporter Scorecards (Search, Filter, Sort, Sparklines) ──────
+
+  function renderScorecardsSection(cards, ecoTools) {
+    const searchInput = el('input', {
+      type: 'search',
+      id: 'scorecard-search',
+      className: 'input search-input',
+      placeholder: 'Search reporters, tools, skills, MCPs... (press /)',
+      value: uiState.searchQuery,
+      on: {
+        input: (e) => {
+          uiState.searchQuery = e.target.value;
+          refreshScorecardsBody(cards);
+        },
+      },
+    });
+
+    const tierSelect = el('select', {
+      className: 'select',
+      attrs: { 'aria-label': 'Filter by maturity tier' },
+      on: { change: (e) => { uiState.filterTier = e.target.value; refreshScorecardsBody(cards); } },
+    },
+      ['all', 'Expert', 'Advanced', 'Intermediate', 'Getting Started', 'Unknown'].map(t => {
+        const opt = el('option', { value: t }, t === 'all' ? 'All Tiers' : t);
+        if (uiState.filterTier === t) opt.selected = true;
+        return opt;
+      })
+    );
+
+    const toolNames = ecoTools.map(t => t.name);
+    const toolSelect = el('select', {
+      className: 'select',
+      attrs: { 'aria-label': 'Filter by detected tool' },
+      on: { change: (e) => { uiState.filterTool = e.target.value; refreshScorecardsBody(cards); } },
+    },
+      ['all', ...toolNames].map(t => {
+        const opt = el('option', { value: t }, t === 'all' ? 'All Tools' : t);
+        if (uiState.filterTool === t) opt.selected = true;
+        return opt;
+      })
+    );
+
+    const riskSelect = el('select', {
+      className: 'select',
+      attrs: { 'aria-label': 'Filter by risk status' },
+      on: { change: (e) => { uiState.filterRisk = e.target.value; refreshScorecardsBody(cards); } },
+    },
+      [
+        { v: 'all', l: 'All Statuses' },
+        { v: 'critical', l: 'Has Critical Findings' },
+        { v: 'secrets', l: 'Hardcoded Secrets' },
+        { v: 'yolo', l: 'YOLO Unprotected' },
+        { v: 'no-policies', l: 'No Policies' },
+        { v: 'stale', l: 'Stale Scans' },
+      ].map(item => {
+        const opt = el('option', { value: item.v }, item.l);
+        if (uiState.filterRisk === item.v) opt.selected = true;
+        return opt;
+      })
+    );
+
+    const cols = [
+      { key: 'label', label: 'Reporter' },
+      { key: 'score', label: 'Score' },
+      { key: 'delta', label: 'Trend' },
+      { key: 'maturity', label: 'Maturity' },
+      { key: 'skills', label: 'Skills' },
+      { key: 'mcp', label: 'MCP' },
+      { key: 'policies', label: 'Policies' },
+      { key: 'timestamp', label: 'Scanned' },
+    ];
+
+    const theadRow = el('tr', null,
+      cols.map(col => {
+        const active = uiState.sortKey === col.key;
+        const ind = active ? (uiState.sortDir === 'asc' ? '▲' : '▼') : '';
+        return el('th', {
+          className: 'sortable',
+          on: {
+            click: () => {
+              if (uiState.sortKey === col.key) {
+                uiState.sortDir = uiState.sortDir === 'asc' ? 'desc' : 'asc';
+              } else {
+                uiState.sortKey = col.key;
+                uiState.sortDir = col.key === 'label' ? 'asc' : 'desc';
+              }
+              render();
+            },
+          },
+        }, col.label, ind ? el('span', { className: 'sort-ind' }, ind) : null);
+      })
+    );
+
+    const tbody = el('tbody', { id: 'scorecards-tbody' });
+    populateScorecardsTbody(tbody, cards);
+
+    return el('section', { className: 'section', id: 'scorecards-section' },
+      el('div', { className: 'section-header' },
+        el('h2', null, '👥 Reporter Scorecards'),
+        el('span', { className: 'section-sub', id: 'scorecards-count' }, `${cards.length} total`)
+      ),
+      el('div', { className: 'toolbar' }, searchInput, tierSelect, toolSelect, riskSelect),
+      el('div', { className: 'table-wrap' },
+        el('table', null, el('thead', null, theadRow), tbody)
+      )
+    );
+  }
+
+  function refreshScorecardsBody(cards) {
+    const tbody = document.getElementById('scorecards-tbody');
+    if (tbody) populateScorecardsTbody(tbody, cards);
+  }
+
+  function filterAndSortScorecards(cards) {
+    const q = uiState.searchQuery.trim().toLowerCase();
+    const reportersMap = DATA.state?.reporters || {};
+
+    const filtered = cards.filter(c => {
+      if (uiState.filterTier !== 'all' && (c.maturity?.label || 'Unknown') !== uiState.filterTier) {
+        return false;
+      }
+      if (uiState.filterTool !== 'all' && !(c.detected_tools || []).includes(uiState.filterTool)) {
+        return false;
+      }
+      if (uiState.filterRisk === 'critical' && (Number(c.advisory_counts?.critical) || 0) === 0) return false;
+      if (uiState.filterRisk === 'secrets' && (Number(c.security_hygiene?.hardcoded_secrets_count) || 0) === 0) return false;
+      if (uiState.filterRisk === 'yolo' && c.yolo_disabled) return false;
+      if (uiState.filterRisk === 'no-policies' && (Number(c.policy_count) || 0) > 0) return false;
+      if (uiState.filterRisk === 'stale' && !c.stale) return false;
+
+      if (q) {
+        const repScan = Object.prototype.hasOwnProperty.call(reportersMap, c.label)
+          ? reportersMap[c.label]?.scans?.[0]
+          : null;
+        const hay = [
+          c.label,
+          c.maturity?.label || '',
+          ...(c.detected_tools || []),
+          ...(repScan?.skills || []).map(s => s.name),
+          ...(repScan?.mcp_servers || []),
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const dir = uiState.sortDir === 'asc' ? 1 : -1;
+    const tierOrder = Object.assign(Object.create(null), {
+      Expert: 4,
+      Advanced: 3,
+      Intermediate: 2,
+      'Getting Started': 1,
+      Unknown: 0,
+    });
+
+    return filtered.sort((a, b) => {
+      let cmp = 0;
+      switch (uiState.sortKey) {
+        case 'label': cmp = String(a.label).localeCompare(String(b.label)); break;
+        case 'score': cmp = (Number(a.score?.percentage) || 0) - (Number(b.score?.percentage) || 0); break;
+        case 'delta': cmp = (Number(a.score_delta) || 0) - (Number(b.score_delta) || 0); break;
+        case 'maturity': cmp = (tierOrder[a.maturity?.label] || 0) - (tierOrder[b.maturity?.label] || 0); break;
+        case 'skills': cmp = (Number(a.skills_count) || 0) - (Number(b.skills_count) || 0); break;
+        case 'mcp': cmp = (Number(a.mcp_count) || 0) - (Number(b.mcp_count) || 0); break;
+        case 'policies': cmp = (Number(a.policy_count) || 0) - (Number(b.policy_count) || 0); break;
+        case 'timestamp': cmp = (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0); break;
+        default: cmp = 0;
+      }
+      return cmp * dir;
+    });
+  }
+
+  function populateScorecardsTbody(tbody, cards) {
+    tbody.replaceChildren();
+    const list = filterAndSortScorecards(cards);
+    const countEl = document.getElementById('scorecards-count');
+    if (countEl) countEl.textContent = `Showing ${list.length} of ${cards.length}`;
+
+    if (!list.length) {
+      tbody.appendChild(
+        el('tr', null,
+          el('td', { colSpan: 8, className: 'section-sub' }, 'No reporters match the current filters.')
+        )
+      );
+      return;
+    }
+
+    for (const c of list) {
+      const matLabel = c.maturity?.label || 'Unknown';
+      const trendClass = c.trend === '↑' ? 'trend-up' : (c.trend === '↓' ? 'trend-down' : 'trend-flat');
+      const deltaNum = Number(c.score_delta) || 0;
+      const deltaStr = deltaNum > 0 ? `+${deltaNum}` : `${deltaNum}`;
+      const isOpen = uiState.expandedLabels.has(c.label);
+
+      const mainRow = el('tr', {
+        className: 'clickable',
+        dataset: { reporter: c.label },
+        on: {
+          click: () => {
+            if (uiState.expandedLabels.has(c.label)) uiState.expandedLabels.delete(c.label);
+            else uiState.expandedLabels.add(c.label);
+            refreshScorecardsBody(cards);
+          },
+        },
+      },
+        el('td', null,
+          el('strong', null, String(c.label)),
+          c.stale ? el('span', { className: 'stale-badge' }, '⚠ stale') : null
+        ),
+        el('td', { className: 'mono' }, formatScore(c.score)),
+        el('td', null, el('span', { className: trendClass }, `${c.trend || '→'}${deltaStr}`)),
+        el('td', null, el('span', { className: `pill ${pillClass(matLabel)}` }, String(matLabel))),
+        el('td', null, String(Number(c.skills_count) || 0)),
+        el('td', null, String(Number(c.mcp_count) || 0)),
+        el('td', null, String(Number(c.policy_count) || 0)),
+        el('td', null, timeAgo(c.timestamp))
+      );
+
+      const detailRow = el('tr', { className: `detail-row ${isOpen ? 'open' : ''}`.trim() },
+        el('td', { colSpan: 8 }, isOpen ? buildDetailPanel(c) : null)
+      );
+
+      tbody.appendChild(mainRow);
+      tbody.appendChild(detailRow);
+    }
+  }
+
+  function buildDetailPanel(card) {
+    const reportersMap = DATA.state?.reporters || {};
+    const reporter = Object.prototype.hasOwnProperty.call(reportersMap, card.label)
+      ? reportersMap[card.label]
+      : null;
+    const scan = reporter?.scans?.[0];
+    if (!scan) {
+      return el('div', { className: 'detail-panel' }, 'No detailed scan data available.');
+    }
+
+    const skills = Array.isArray(scan.skills) ? scan.skills : [];
+    const mcps = Array.isArray(scan.mcp_servers) ? scan.mcp_servers : [];
+    const tools = Array.isArray(card.detected_tools) ? card.detected_tools : [];
+    const adv = scan.advisory_counts || {};
+    const crit = Number(adv.critical) || 0;
+    const warn = getAdvWarnings(adv);
+    const info = Number(adv.info) || 0;
+    const sh = scan.security_hygiene || {};
+
+    const colSkills = el('div', null,
+      el('div', { className: 'subhead first' }, `Skills (${skills.length})`),
+      el('div', { className: 'detail-list' },
+        skills.length
+          ? skills.map(s => el('div', null,
+              '📦 ', String(s.name || 'unnamed'), ' ',
+              el('span', { className: 'section-sub' }, `(${String(s.source || 'unknown')})`)
+            ))
+          : [el('div', { className: 'section-sub' }, 'None')]
+      )
+    );
+
+    const colMcps = el('div', null,
+      el('div', { className: 'subhead first' }, `MCP Servers (${mcps.length})`),
+      el('div', { className: 'detail-list' },
+        mcps.length
+          ? mcps.map(m => el('div', null, '🔌 ', String(m)))
+          : [el('div', { className: 'section-sub' }, 'None')]
+      )
+    );
+
+    const colPosture = el('div', null,
+      el('div', { className: 'subhead first' }, 'Advisory & Security Posture'),
+      el('div', { className: 'detail-list' },
+        el('div', null,
+          el('span', { className: 'badge badge-crit' }, `${crit} critical`), ' ',
+          el('span', { className: 'badge badge-warn' }, `${warn} warnings`), ' ',
+          el('span', { className: 'badge' }, `${info} info`)
+        ),
+        el('div', null, `YOLO Protected: ${scan.yolo_disabled ? 'Yes' : 'No'} • Deny rm: ${scan.policy_has_deny_rm ? 'Yes' : 'No'}`),
+        el('div', null, `Memory Tiers: ${Number(scan.memory_tiers) || 0}/4 • Repos: ${Number(scan.repos_count) || 0} • Scanner: v${String(scan.scanner_version || '?')}`),
+        (Number(sh.hardcoded_secrets_count) || 0) > 0
+          ? el('div', { className: 'kpi-crit' }, `⚠ ${Number(sh.hardcoded_secrets_count)} hardcoded secret(s) detected`)
+          : null,
+        (Number(sh.unpinned_mcp_count) || 0) > 0
+          ? el('div', { className: 'kpi-warn' }, `⚠ ${Number(sh.unpinned_mcp_count)} unpinned MCP server(s)`)
+          : null
+      ),
+      tools.length
+        ? el('div', { className: 'detail-tags' },
+            tools.map(t => el('span', { className: 'badge badge-muted' }, `${TOOL_ICONS[t] || '🔧'} ${t}`))
+          )
+        : null
+    );
+
+    const history = Array.isArray(card.history_scores) ? card.history_scores : [];
+    const sparkBlock = history.length > 1 ? buildHistorySparkline(history) : null;
+
+    return el('div', { className: 'detail-panel' },
+      el('div', { className: 'detail-grid' }, colSkills, colMcps, colPosture),
+      sparkBlock
+    );
+  }
+
+  function buildHistorySparkline(history) {
+    const W = 240;
+    const H = 44;
+    const pad = 6;
+    const svg = svgEl('svg', { class: 'sparkline-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Reporter score history' });
+
+    const pts = history.map((h, i) => {
+      const x = history.length === 1 ? W / 2 : pad + (i / (history.length - 1)) * (W - pad * 2);
+      const pct = Math.max(0, Math.min(100, Number(h.percentage) || 0));
+      const y = pad + (H - pad * 2) - (pct / 100) * (H - pad * 2);
+      return { x, y, h, pct };
+    });
+
+    svg.appendChild(svgEl('path', {
+      d: pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' '),
+      fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2,
+    }));
+
+    for (const p of pts) {
+      svg.appendChild(svgEl('circle', {
+        cx: p.x, cy: p.y, r: 3, fill: 'var(--accent)',
+      }, svgEl('title', null, `${p.h.timestamp || ''}: ${p.h.score}/${p.h.max} (${p.pct}%)`)));
+    }
+
+    return el('div', { className: 'sparkline-wrap' },
+      el('div', { className: 'subhead first' }, `Scan History (${history.length} scans)`),
+      svg
+    );
+  }
+
+  // ─── Flyout Panel ────────────────────────────────────────────────
+
+  function showReporterPanel(title, reporters) {
+    const overlay = document.getElementById('flyout-overlay');
+    const flyout = document.getElementById('flyout');
+    const titleEl = document.getElementById('flyout-title');
+    const filterEl = document.getElementById('flyout-filter');
+
+    titleEl.textContent = String(title || 'Reporters');
+    filterEl.value = '';
+    uiState.flyoutReporters = Array.isArray(reporters) ? reporters : [];
+    renderFlyoutList(uiState.flyoutReporters);
+    overlay.classList.add('open');
+    flyout.classList.add('open');
+    filterEl.focus();
+  }
+
+  function closeFlyout() {
+    document.getElementById('flyout-overlay').classList.remove('open');
+    document.getElementById('flyout').classList.remove('open');
+  }
+
+  function renderFlyoutList(reporters) {
+    const body = document.getElementById('flyout-body');
+    const countEl = document.getElementById('flyout-count');
+    body.replaceChildren();
+
+    const scorecards = DATA.dashboard?.scorecards || [];
+    if (!reporters.length) {
+      body.appendChild(el('div', { className: 'empty' }, 'No reporters match'));
+      countEl.textContent = '0 reporters';
+      return;
+    }
+
+    for (const r of reporters) {
+      const card = scorecards.find(c => c.label === r);
+      const scoreText = card ? formatScore(card.score) : '—';
+      const mat = card?.maturity?.label || 'Unknown';
+      const item = el('button', {
+        type: 'button',
+        className: 'flyout-item',
+        on: { click: () => jumpToReporter(r) },
+      },
+        el('span', { className: 'fi-name' }, String(r)),
+        el('span', { className: 'fi-meta mono' }, scoreText),
+        el('span', { className: `pill pill-sm ${pillClass(mat)}` }, String(mat))
+      );
+      body.appendChild(item);
+    }
+    countEl.textContent = `${reporters.length} reporter${reporters.length === 1 ? '' : 's'} (click to inspect)`;
+  }
+
+  function jumpToReporter(label) {
+    closeFlyout();
+    uiState.searchQuery = '';
+    uiState.filterTier = 'all';
+    uiState.filterTool = 'all';
+    uiState.filterRisk = 'all';
+    uiState.expandedLabels.add(label);
+    render();
+    const rows = document.querySelectorAll('tr[data-reporter]');
+    const row = [...rows].find(r => r.dataset.reporter === label);
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('highlight-row');
+      setTimeout(() => row.classList.remove('highlight-row'), 1800);
+    }
+  }
+
+  // ─── Actions: Sync, Assemble, Copy, Exports ──────────────────────
+
+  async function doSync() {
+    const btn = document.getElementById('btn-sync');
+    if (!btn || btn.classList.contains('syncing')) return;
+    btn.classList.add('syncing');
+    btn.textContent = '⏳ Syncing...';
+    try {
+      const res = await fetch('/api/sync', { method: 'POST' });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const errJson = await res.json(); if (errJson?.error) errMsg = errJson.error; } catch { /* ignore */ }
+        throw new Error(errMsg);
+      }
+      DATA = await res.json();
+      render();
+      const added = Number(DATA.state?.sync_stats?.new_reports) || 0;
+      showToast(added > 0 ? `Synced ${added} new report(s)` : 'Dashboard up to date', 'success');
+    } catch (err) {
+      showToast(`Sync failed: ${err.message || 'network error'}`, 'error');
+    } finally {
+      btn.classList.remove('syncing');
+      btn.textContent = '🔄 Sync';
+    }
+  }
+
+  async function doAssemble() {
+    const skills = [...uiState.selectedSkills];
+    const mcp_servers = [...uiState.selectedMcps];
+    if (skills.length === 0 && mcp_servers.length === 0) {
+      showToast('Select at least one skill or MCP server first.', 'warn');
+      return;
+    }
+
+    const out = document.getElementById('toolkit-output');
+    if (out) {
+      out.classList.add('visible');
+      out.textContent = 'Generating toolkit specification...';
+    }
+
+    try {
+      const res = await fetch('/api/assemble', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skills, mcp_servers }),
+      });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const errJson = await res.json(); if (errJson?.error) errMsg = errJson.error; } catch { /* ignore */ }
+        throw new Error(errMsg);
+      }
+      const data = await res.json();
+      uiState.toolkitText = data.toolkit || 'No output generated.';
+      render();
+      showToast('Toolkit specification generated', 'success');
+    } catch (err) {
+      if (out) out.textContent = `Error: ${err.message || 'failed to assemble'}`;
+      showToast(`Assemble failed: ${err.message || 'error'}`, 'error');
+    }
+  }
+
+  async function copyToolkit() {
+    if (!uiState.toolkitText) return;
+    try {
+      await navigator.clipboard.writeText(uiState.toolkitText);
+      showToast('Copied Toolkit Spec to clipboard', 'success');
+    } catch {
+      showToast('Clipboard copy blocked — use Download .md instead', 'warn');
+    }
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function csvCell(val) {
+    const str = String(val ?? '');
+    // Prevent CSV spreadsheet formula injection (=, +, -, @)
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  function exportCsv() {
+    const cards = DATA.dashboard?.scorecards || [];
+    if (!cards.length) { showToast('No scorecards to export', 'warn'); return; }
+    const header = ['Reporter', 'Score', 'Max', 'Pct', 'Delta', 'Maturity', 'Skills', 'MCP', 'Policies', 'Critical', 'Warnings', 'Tools', 'Stale', 'Timestamp'];
+    const rows = cards.map(c => [
+      c.label,
+      c.score?.total ?? 0,
+      c.score?.max ?? 100,
+      c.score?.percentage ?? 0,
+      c.score_delta ?? 0,
+      c.maturity?.label ?? 'Unknown',
+      c.skills_count ?? 0,
+      c.mcp_count ?? 0,
+      c.policy_count ?? 0,
+      c.advisory_counts?.critical ?? 0,
+      getAdvWarnings(c.advisory_counts),
+      (c.detected_tools || []).join('; '),
+      c.stale ? 'yes' : 'no',
+      c.timestamp || '',
+    ].map(csvCell).join(','));
+    downloadFile('team-scorecards.csv', [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+    showToast('Exported team-scorecards.csv', 'success');
+  }
+
+  function exportJson() {
+    downloadFile('team-dashboard-export.json', JSON.stringify(DATA, null, 2), 'application/json;charset=utf-8');
+    showToast('Exported team-dashboard-export.json', 'success');
+  }
+
+  function exportMarkdown() {
+    const d = DATA.dashboard;
+    if (!d || !d.scorecards?.length) { showToast('No team data to export', 'warn'); return; }
+    const lines = [
+      '# Team AI Environment Summary',
+      '',
+      `- **Reporters:** ${d.coverage.total_reporters} (${d.coverage.total_scans} scans, ${d.coverage.stale} stale)`,
+      `- **Avg Maturity:** ${d.maturity.avg_score}/${d.maturity.avg_max} (${d.maturity.avg_label})`,
+      `- **Top Risk:** ${d.security_hygiene?.top_risk?.label || 'None'} (${d.security_hygiene?.top_risk?.count || 0})`,
+      '',
+      '## Reporter Scorecards',
+      '',
+      '| Reporter | Score | Maturity | Skills | MCP | Policies | Critical | Warnings |',
+      '|:---|---:|:---|---:|---:|---:|---:|---:|',
+      ...d.scorecards.map(c =>
+        `| ${String(c.label).replace(/\|/g, '\\|')} | ${formatScore(c.score)} | ${c.maturity?.label || 'Unknown'} | ${c.skills_count} | ${c.mcp_count} | ${c.policy_count} | ${c.advisory_counts?.critical || 0} | ${getAdvWarnings(c.advisory_counts)} |`
+      ),
+    ];
+    downloadFile('team-summary.md', lines.join('\n') + '\n', 'text/markdown;charset=utf-8');
+    showToast('Exported team-summary.md', 'success');
+  }
+
+  // ─── Event Wiring & Keyboard Shortcuts ───────────────────────────
+
+  document.getElementById('btn-sync').addEventListener('click', doSync);
+  document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+  document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+  document.getElementById('btn-export-json').addEventListener('click', exportJson);
+  document.getElementById('btn-export-md').addEventListener('click', exportMarkdown);
+  document.getElementById('flyout-overlay').addEventListener('click', closeFlyout);
+  document.getElementById('flyout-close').addEventListener('click', closeFlyout);
+  document.getElementById('flyout-filter').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    renderFlyoutList(uiState.flyoutReporters.filter(r => String(r).toLowerCase().includes(q)));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement?.tagName || '').toUpperCase();
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+    if (e.key === 'Escape') {
+      closeFlyout();
+      return;
+    }
+    if (inInput) return;
+
+    if (e.key === '/') {
+      const search = document.getElementById('scorecard-search');
+      if (search) {
+        e.preventDefault();
+        search.focus();
+        search.select();
+      }
+    } else if (e.key === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      doSync();
+    }
+  });
+
+  initTheme();
+  render();
+})();
 </script>
 </body>
 </html>
