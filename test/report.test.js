@@ -275,4 +275,24 @@ describe('generateReport', () => {
     assert.ok(report.includes('## Maturity Score: 42/67'));
     assert.ok(report.includes('| Mcp Servers | 15 |'));
   });
+
+  it('renders offline deterministic Suggested Skills section cleanly with fence-safe templates', () => {
+    const m = {
+      ...MINIMAL_MANIFEST,
+      suggested_skills: [{
+        name: 'node-test-and-lint',
+        source: 'deterministic',
+        evidence_strength: 'deterministic',
+        description: 'Runs Node.js tests cleanly. Use when editing JS/TS.',
+        rationale: 'Detected node stack in 1 repository.',
+        install_path: '~/.gemini/skills/node-test-and-lint/SKILL.md',
+        lint: { passed: true, warnings: [] },
+        skill_template: '---\nname: node-test-and-lint\n---\n```bash\nnpm test\n```',
+      }],
+    };
+    const report = generateReport(m);
+    assert.ok(report.includes('## 💡 Suggested Skills (1)'));
+    assert.ok(report.includes('### `node-test-and-lint` *(offline deterministic)*'));
+    assert.ok(report.includes('````markdown'));
+  });
 });

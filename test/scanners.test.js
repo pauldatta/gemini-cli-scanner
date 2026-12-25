@@ -19,7 +19,10 @@ const {
   scanAdminPolicies,
   detectDuplicateMcps,
   stripJsonc,
+  stripMarkdownCode,
+  extractBrokenRefs,
   extractCommandVerb,
+  scanAntigravityFlavor,
 } = require('../lib/scanners');
 
 let tmpDir;
@@ -216,6 +219,92 @@ describe('scanSkills (extended lint metadata + symlink safety)', () => {
     assert.equal(sk._has_gotchas, true);
     assert.equal(sk._has_validation, true);
     assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SKL-014' && f.title));
+  });
+
+  it('ignores code blocks, inline code, URI schemes, placeholders, and google3/depot paths while flagging real broken refs (GCS-SKL-007)', () => {
+    const skillDir = path.join(tmpDir, 'ref-hygiene-skill');
+    mkdirp(path.join(skillDir, 'references'));
+    writeFile(path.join(skillDir, 'references', 'exists.md'), '# Existing doc');
+
+    const md = [
+      '---',
+      'name: ref-hygiene',
+      'description: Tests markdown reference hygiene. Use when validating links.',
+      '---',
+      '',
+      'Valid local ref: [exists](references/exists.md)',
+      'Bare placeholders: [text](url) [text](URL) ![alt](image_path) [a](link) [b](path)',
+      'Custom URI schemes: [rea](customization://rea) [ext](vscode://ext/id) [conv](conversation://abc) [mail](mailto:a@b.com)',
+      'Anchors & templates: [top](#section) [tpl](<path/to/file.md>) [var]({file}) [env](${SKILL_DIR}/run.sh)',
+      'Google3 / depot paths: [gdocs](google3/learning/gemini/agents/skills/gdocs/SKILL.md) [depot](//depot/google3/foo/bar.md)',
+      'Inline code spans: `[Auth Module](entities/auth_module.md)` and ``[fake](scripts/inline.sh)`` and `@inline/fake.md`',
+      '',
+      '```markdown',
+      'Fenced backticks: [nope](references/in-fence.md) @fence/missing.md',
+      '```',
+      '',
+      '~~~markdown',
+      'Fenced tildes: [nope2](scripts/in-tilde.sh)',
+      '~~~',
+      '',
+      'Real broken relative refs:',
+      '- [missing ref](references/missing.md)',
+      '- [missing dot](./local-missing.md)',
+      '- [missing parent](../schema.json)',
+      '- [missing bare md](foo.md)',
+      '- [missing bare py](bar.py)',
+      '- [missing bare sh](baz.sh)',
+    ].join('\n');
+
+    const broken = extractBrokenRefs(md, skillDir);
+    assert.deepEqual(broken.sort(), [
+      '../schema.json',
+      './local-missing.md',
+      'bar.py',
+      'baz.sh',
+      'foo.md',
+      'references/missing.md',
+    ]);
+
+    // Same hygiene applies to instruction files (scanGeminiMd)
+    const gdir = path.join(tmpDir, 'gmd-ref-hygiene');
+    writeFile(path.join(gdir, 'references', 'exists.md'), '# Existing doc');
+    writeFile(path.join(gdir, 'GEMINI.md'), md);
+    const collector = { instructionFiles: [], securityFindings: [] };
+    scanGeminiMd(gdir, collector);
+    assert.deepEqual(collector.instructionFiles[0].broken_refs.sort(), [
+      '../schema.json',
+      './local-missing.md',
+      'bar.py',
+      'baz.sh',
+      'foo.md',
+      'references/missing.md',
+    ]);
+    assert.equal(typeof stripMarkdownCode, 'function');
+  });
+});
+
+describe('scanAntigravityFlavor command_verbs extraction', () => {
+  it('extracts executable command_verbs (zero args) from brain transcript run_command calls', () => {
+    const gdir = path.join(tmpDir, 'ag-verbs');
+    const logsDir = path.join(gdir, 'antigravity-cli', 'brain', 'conv-1234', '.system_generated', 'logs');
+    const lines = [
+      JSON.stringify({
+        type: 'MODEL',
+        created_at: new Date().toISOString(),
+        tool_calls: [
+          { name: 'run_command', args: { CommandLine: 'gcloud run deploy svc --project=secret' } },
+          { name: 'run_command', args: { CommandLine: 'FOO=1 npm test -- --secret=abc' } },
+          { name: 'view_file', args: { Path: '/tmp/a' } },
+          { name: 'run_command', args: { CommandLine: 'gcloud projects list' } },
+        ],
+      }),
+    ];
+    writeFile(path.join(logsDir, 'transcript.jsonl'), lines.join('\n'));
+
+    const res = scanAntigravityFlavor(gdir, 'antigravity-cli');
+    assert.equal(res.found, true);
+    assert.deepEqual(res.brain_intelligence.command_verbs, { gcloud: 2, npm: 1 });
   });
 });
 

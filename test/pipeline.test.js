@@ -249,6 +249,85 @@ describe('lintSkillMarkdown & generateDeterministicSuggestions', () => {
       assert.equal(s.lint.passed, true, `Template ${s.name} failed self-lint: ${s.lint.warnings.join(', ')}`);
     }
   });
+
+  it('surfaces offline deterministic suggestions from jetski, agents_hub, mcp_inventory, node/go/github-actions stacks, and Antigravity usage when unauthenticated', async () => {
+    const manifest = {
+      skills: [],
+      jetski: {
+        found: true,
+        skills: [{ name: 'gdocs-workflow', description: 'Reads and formats Google Docs cleanly. Use when editing docs.', frontmatter_valid: true }],
+      },
+      agents_hub: {
+        found: true,
+        skills: [{ name: 'termreel', description: 'Records interactive terminal walkthroughs. Use when capturing CLI demos.', frontmatter_valid: true }],
+      },
+      mcp_inventory: [
+        { name: 'leaky-srv', tool: 'jetski', scope: 'global', command: 'ft', has_hardcoded_secret: true, path_valid: true },
+        { name: 'buganizer', tool: 'jetski', scope: 'global', command: 'server.par', has_hardcoded_secret: false, path_valid: true },
+      ],
+      antigravity_cli: {
+        found: true,
+        brain_intelligence: {
+          tool_usage_top_20: { view_file: 200, run_command: 150, call_mcp_tool: 40 },
+          command_verbs: { gcloud: 14 },
+          chain_patterns: { 'view_file→replace_file_content→run_command': 25 },
+        },
+      },
+      repos: [{ name: 'scanner', stack: ['node', 'github-actions'] }],
+    };
+
+    const saved = {
+      GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT,
+      GOOGLE_GENAI_USE_VERTEXAI: process.env.GOOGLE_GENAI_USE_VERTEXAI,
+    };
+    delete process.env.GOOGLE_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_CLOUD_PROJECT;
+    delete process.env.GOOGLE_GENAI_USE_VERTEXAI;
+
+    const logs = [];
+    const origLog = console.log;
+    console.log = (...a) => logs.push(a.join(' '));
+    try {
+      const suggestions = await suggestSkills(manifest, { quiet: false });
+      assert.ok(suggestions.length >= 4, `Expected >=4 offline suggestions, got ${suggestions.length}`);
+      const names = suggestions.map(s => s.name);
+      assert.ok(names.includes('gdocs-workflow'), 'Should include unported jetski skill');
+      assert.ok(names.includes('termreel'), 'Should include unported agents_hub skill');
+      assert.ok(names.includes('gcloud-ops-helper'), 'Should detect Antigravity CLI command_verbs');
+      assert.ok(names.includes('buganizer-mcp-workflow'), 'Should prefer healthy mcp_inventory server');
+      assert.ok(!names.includes('leaky-srv-mcp-workflow'), 'Should not prefer secret-leaking server over healthy one');
+      assert.ok(names.includes('node-test-and-lint') || names.includes('github-actions-ci-debugger'), 'Should include node/github-actions stack skill');
+      for (const s of suggestions) {
+        assert.equal(s.source, 'deterministic');
+        assert.equal(s.lint.passed, true, `Template ${s.name} failed self-lint: ${s.lint.warnings.join(', ')}`);
+      }
+      assert.ok(logs.some(l => l.includes('offline deterministic skill suggestion')), `Unexpected log output: ${logs.join(' | ')}`);
+      assert.ok(!logs.some(l => l.includes('skipping AI skill suggestions')), 'Should not sound like all suggestions were skipped');
+    } finally {
+      console.log = origLog;
+      for (const [k, v] of Object.entries(saved)) {
+        if (v !== undefined) process.env[k] = v;
+      }
+    }
+
+    // Also verify Go stack + tool-chain-only offline patterns independently
+    const goSuggestions = generateDeterministicSuggestions({
+      skills: [],
+      repos: [{ name: 'svc', stack: ['go'] }],
+      antigravity_ide: {
+        brain_intelligence: {
+          chain_patterns: { 'view_file→replace_file_content→run_command': 12 },
+        },
+      },
+    });
+    const goNames = goSuggestions.map(s => s.name);
+    assert.ok(goNames.includes('go-test-and-vet'));
+    assert.ok(goNames.includes('edit-verify-workflow'));
+    for (const s of goSuggestions) assert.equal(s.lint.passed, true);
+  });
 });
 
 // ─── Zero-Dep Gemini REST Client & Mocked E2E suggestSkills ──────────

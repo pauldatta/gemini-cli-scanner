@@ -446,6 +446,61 @@ describe('advisor: skills linter & extraction health', () => {
     const recs = runAdvisory(m).recommendations.filter(r => r.category === 'skills_optimization');
     assert.equal(recs.length, 0);
   });
+
+  it('handles snake_case skill directories without contradictory kebab-case hints (GCS-SKL-002)', () => {
+    const m = baseManifest({
+      jetski: {
+        found: true,
+        skills: [
+          // Valid kebab-case frontmatter inside a snake_case directory -> NO warning
+          {
+            name: 'generative_ui',
+            rel_path: 'generative_ui/SKILL.md',
+            has_skill_md: true,
+            description: 'Renders interactive HTML widgets. Use when explaining concepts visually.',
+            frontmatter_valid: true,
+            frontmatter_name: 'generative-ui',
+            line_count: 80,
+            est_tokens: 400,
+          },
+          // Underscore frontmatter inside a snake_case directory -> hint MUST use kebab-case (swarm-pane), never swarm_pane
+          {
+            name: 'swarm_pane',
+            rel_path: 'swarm_pane/SKILL.md',
+            has_skill_md: true,
+            description: 'Manages swarm UI pane state. Use when controlling swarm panels.',
+            frontmatter_valid: true,
+            frontmatter_name: 'swarm_pane',
+            line_count: 80,
+            est_tokens: 400,
+          },
+          // Invalid frontmatter inside snake_case directory -> hint also uses kebab-case
+          {
+            name: 'vector_workloads',
+            rel_path: 'vector_workloads/SKILL.md',
+            has_skill_md: true,
+            description: 'Guides vector search workloads. Use when tuning vector indexes.',
+            frontmatter_valid: false,
+            frontmatter_name: null,
+            line_count: 80,
+            est_tokens: 400,
+          },
+        ],
+      },
+    });
+
+    const skl002 = runAdvisory(m).recommendations.filter(r => r.rule_id === 'GCS-SKL-002');
+    assert.ok(!skl002.some(r => r.title.includes('generative_ui')), 'kebab-case frontmatter matching snake_case dir must pass');
+
+    const swarmRec = skl002.find(r => r.title.includes('swarm_pane'));
+    assert.ok(swarmRec, 'underscore frontmatter should still trigger GCS-SKL-002');
+    assert.ok(swarmRec.remediation.includes('`name: swarm-pane` (kebab-case)'), `Expected kebab hint, got: ${swarmRec.remediation}`);
+    assert.ok(!swarmRec.remediation.includes('`name: swarm_pane`'), 'Hint must never suggest underscores as kebab-case');
+
+    const vecRec = skl002.find(r => r.title.includes('vector_workloads'));
+    assert.ok(vecRec);
+    assert.ok(vecRec.remediation.includes('name: vector-workloads'));
+  });
 });
 
 // ─── Settings, Hooks, Extensions, Context & Non-Gemini Guard ─────────
@@ -468,7 +523,9 @@ describe('advisor: settings, hooks, extensions, context & non-Gemini guard', () 
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-001'));
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-002'));
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-003'));
-    assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-004'));
+    const hooksRec = recs.find(r => r.rule_id === 'GCS-OPS-004');
+    assert.ok(hooksRec);
+    assert.equal(hooksRec.title, 'No lifecycle hooks configured');
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-005'));
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-006'));
     assert.ok(recs.some(r => r.rule_id === 'GCS-OPS-008'));

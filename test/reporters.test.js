@@ -46,6 +46,15 @@ function buildRichManifest() {
     ],
     policies: { found: false },
     skills: [{ name: 'deploy', has_skill_md: true, description: 'Deploys service. Use when shipping.' }],
+    suggested_skills: [{
+      name: 'node-test-and-lint',
+      source: 'deterministic',
+      evidence_strength: 'deterministic',
+      description: 'Runs Node.js tests cleanly. Use when editing JS/TS.',
+      rationale: 'Detected node stack without a matching skill.',
+      install_path: '~/.gemini/skills/node-test-and-lint/SKILL.md',
+      skill_template: '---\nname: node-test-and-lint\n---\n# Steps\n1. Run tests',
+    }],
     repos: [],
     diff: {
       baseline_timestamp: '2026-06-01T00:00:00Z',
@@ -159,6 +168,9 @@ describe('lib/reporters/html.js', () => {
     assert.ok(html.includes('<svg class="gauge-svg"'));
     assert.ok(html.includes('<svg class="bars-svg"'));
     assert.ok(html.includes('Scan Diff (vs Baseline)'));
+    assert.ok(html.includes('Suggested Skills (1)'));
+    assert.ok(html.includes('Offline deterministic'));
+    assert.ok(html.includes('node-test-and-lint'));
     assert.ok(html.includes('id="theme-toggle"'));
     assert.ok(html.includes('id="finding-search"'));
   });
@@ -170,6 +182,15 @@ describe('lib/reporters/html.js', () => {
       scanner_version: xssPayload,
       mcp_inventory: [{ name: xssPayload, tool: xssPayload, scope: 'global', command: xssPayload, pinned: false, has_hardcoded_secret: false }],
       instruction_files: [{ kind: xssPayload, scope: 'repo', tool: 'gemini', rel_path: xssPayload, word_count: 10, est_tokens: 15, broken_refs: [xssPayload] }],
+      suggested_skills: [{
+        name: xssPayload,
+        source: 'deterministic',
+        evidence_strength: 'deterministic',
+        description: xssPayload,
+        rationale: xssPayload,
+        install_path: xssPayload,
+        skill_template: xssPayload,
+      }],
       advisory: {
         maturity: { label: xssPayload, capped: true, cap_reason: xssPayload },
         summary: { critical: 1, warnings: 0, info: 0, total: 1 },

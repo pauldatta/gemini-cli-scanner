@@ -496,6 +496,7 @@ async function runScan(parsed, opts = {}) {
       apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
       project: process.env.GOOGLE_CLOUD_PROJECT,
       model: values.model || process.env.GEMINI_MODEL || undefined,
+      quiet,
     });
   } else {
     m.suggested_skills = [];
