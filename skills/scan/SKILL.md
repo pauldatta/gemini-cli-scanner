@@ -1,117 +1,113 @@
 ---
 name: scan
-description: Scan your AI coding tool ecosystem — Gemini CLI, Claude Code, Antigravity (Desktop, CLI, IDE), Continue, Windsurf, JetBrains AI, OpenCode. Produces a maturity score, advisory recommendations, and optionally generates reusable SKILL.md files from your conversation patterns. Use when the user asks to audit their environment, check their setup, scan their tools, or wants skill suggestions.
+description: Scan your AI coding tool ecosystem across 17 tools including Gemini CLI, Claude Code, Antigravity (Desktop, CLI, IDE), Jetski, Cursor, Codex CLI, GitHub Copilot, Cline/Roo, Continue, Windsurf, JetBrains AI, OpenCode, Zed, and Aider. Audits security and MCP hygiene, instruction files, and SKILL.md quality, computes a 0-100 maturity score across 6 dimensions, exports Markdown/SARIF/HTML, diffs baselines, and runs safe doctor checks. Use when the user asks to audit their environment, check their setup, scan their tools, or get skill suggestions.
 ---
 
-# Scan AI Coding Environment
+# Scan AI coding environment
 
-Audit your AI coding tool ecosystem and discover reusable patterns.
+Audit your AI coding tool ecosystem, check security and MCP hygiene, and discover reusable skills. Runs with zero runtime dependencies on Node.js 18 or later.
 
-## When to Use
+## When to use
 
-- User says "scan my environment", "audit my setup", "check my tools"
-- User asks about their maturity score or wants recommendations
-- User wants to discover what skills they should create
-- User asks what AI tools they have installed
-- User wants to compare tool configurations across their ecosystem
+- The user asks to "scan my environment", "audit my setup", or "check my tools".
+- The user wants their 0-100 maturity score, security findings, or prioritized remediation steps.
+- The user wants to check MCP configs for hardcoded secrets, unpinned `npx -y` packages, or broken paths.
+- The user wants to lint `SKILL.md` files or detect rule drift across `GEMINI.md`, `CLAUDE.md`, and `AGENTS.md`.
+- The user wants reusable skill suggestions from usage patterns.
 
-## Quick Scan (No API Key)
+## Quick scan (no API key)
 
-Run a full environment scan without AI-powered skill suggestions:
+Run a headless environment scan without AI calls:
 
 ```bash
 npx gemini-cli-scanner@latest --skip-suggestions
 ```
 
-This produces:
-- `scan-results/gemini-env-manifest.json` — structured data for aggregation
-- `scan-results/gemini-env-report.md` — human-readable report with scores and recommendations
+Output lands in `scan-results/`:
+- `gemini-env-manifest.json` (privacy-collapsed JSON manifest)
+- `gemini-env-report.md` (full local Markdown report)
 
-After the scan completes, read the report and present the key findings to the user.
+## Full scan (hybrid skill suggestions)
 
-## Full Scan (With Skill Suggestions)
-
-If the user wants AI-generated skill suggestions, ensure credentials are set:
+Offline deterministic suggestions run with no credentials. To add the two-stage Gemini REST pipeline, set one of these:
 
 ```bash
-# Check for credentials
-echo $GOOGLE_CLOUD_PROJECT  # Vertex AI
-echo $GOOGLE_API_KEY        # API Key
+echo "$GEMINI_API_KEY"
+echo "$GOOGLE_API_KEY"
+echo "$GOOGLE_CLOUD_PROJECT"
 ```
 
 Then run:
 
 ```bash
-npx gemini-cli-scanner@latest
+npx gemini-cli-scanner@latest --format all
 ```
 
-## Scan With Repos
-
-To include project-level scanning (`.gemini/` configs, GEMINI.md, repo patterns):
+## Scan with repositories, diff, CI gates, and doctor
 
 ```bash
+# Discover git repos recursively under ~/Code
 npx gemini-cli-scanner@latest --repos ~/Code --skip-suggestions
+
+# Override discovery depth and lookback window
+npx gemini-cli-scanner@latest --repos ~/Code --repo-depth 4 --chat-days 30 --format all
+
+# Compare against a prior manifest
+npx gemini-cli-scanner@latest --diff ./baseline-manifest.json --skip-suggestions
+
+# Enforce CI thresholds (exit code 2 on violation)
+npx gemini-cli-scanner@latest --skip-suggestions --min-score 70 --fail-on critical
+
+# Dry-run hygiene checks (pass --apply for safe scaffolding and stale lock cleanup)
+npx gemini-cli-scanner@latest doctor
 ```
 
-For deeper repo discovery:
+## Read and present results
 
-```bash
-npx gemini-cli-scanner@latest --repos ~/Code --repo-depth 4
-```
+After scanning, inspect the generated outputs:
 
-## Read and Present Results
+1. Read `scan-results/gemini-env-report.md` (and `scan-results/gemini-env-manifest.json` if summarizing structured counts).
+2. Present to the user:
+   - Maturity score (0-100), tier, any critical-finding tier cap, and the 6-dimension breakdown.
+   - Top score-lift actions and critical or warning findings (MCP secrets, unpinned packages, YOLO without deny rules, broken refs, skill lint issues).
+   - Detected ecosystem tools and cross-tool skill overlap.
+   - Offline or AI-generated skill suggestions with install paths.
 
-After scanning, always:
-
-1. Read the JSON manifest:
-   ```bash
-   cat scan-results/gemini-env-manifest.json
-   ```
-
-2. Read the markdown report:
-   ```bash
-   cat scan-results/gemini-env-report.md
-   ```
-
-3. Present to the user:
-   - **Maturity score** (0–67) and tier (Getting Started / Intermediate / Advanced / Expert)
-   - **Top recommendations** — actionable items to improve their setup
-   - **Ecosystem summary** — which tools are installed, skill counts, MCP servers
-   - **Antigravity brain intelligence** — if present, summarize tool usage patterns, conversation counts, and top tools
-   - **Skill suggestions** — if generated, present the candidates with install commands
-
-## CLI Options
+## Common CLI options
 
 | Flag | Purpose |
-|---|---|
-| `--skip-suggestions` | Skip AI skill generation (no API key needed) |
-| `--repos PATH` | Scan project repositories |
-| `--repo-depth N` | Max depth for recursive repo discovery (default: 3) |
-| `--chat-days N` | Only include conversation data from the last N days |
-| `--json-only` | Output JSON only, no markdown report |
-| `--include-prompts` | Include raw prompts in output (privacy-sensitive) |
-| `--output-dir PATH` | Output directory (default: ./scan-results) |
+|:---|:---|
+| `--skip-suggestions` | Skip skill suggestions |
+| `--repos PATH` | Scan code repositories (recursive up to `--repo-depth`, default 3) |
+| `--chat-days N` | Limit conversation and Antigravity brain history to the last N days |
+| `--format FMT` | Output format: `md`, `json`, `sarif`, `html`, or `all` |
+| `--diff PATH` | Compare against a baseline manifest JSON (also `diff <baseline.json>`) |
+| `--min-score N` | Exit code 2 if score is below N (0-100) |
+| `--fail-on LEVEL` | Exit code 2 on `critical` or `warning` findings |
+| `--only LIST` / `--exclude LIST` | Filter specific scanner modules |
+| `--model ID` | Override Gemini model ID for AI suggestions |
+| `--json` | Write JSON manifest to stdout |
+| `--include-prompts` | Disable privacy collapse in the JSON manifest |
+| `-o`, `--output`, `--output-dir PATH` | Output directory (default: `./scan-results`) |
+| `doctor [--apply]` | Inspect or apply safe non-destructive fixes |
+| `dashboard [--source DIR]` | Launch local Team Scanner Dashboard on `127.0.0.1:3847` |
 
-## What Gets Scanned
+## What gets scanned
 
-- **Gemini CLI**: Settings, MCP servers, skills, agents, extensions, policies, conversations, 4-tier memory hierarchy, skill extraction state
-- **Claude Code**: Skills, CLAUDE.md, project configs
-- **Antigravity Desktop**: Brain conversations, skills, knowledge items, MCP servers
-- **Antigravity CLI**: Brain sessions, skills, plugins, settings, history, import manifest, cached projects
-- **Antigravity IDE**: Brain conversations, skills, plugins, MCP servers
-- **Continue, Windsurf, JetBrains AI, OpenCode**: Skills, configs, presence detection
+- **Gemini CLI:** Settings, MCP inventory, hooks, custom commands, skills, agents, extensions, v0.40+ and admin policies, conversations, 4-tier memory, and skill extraction state.
+- **Claude Code:** Settings, hooks, permissions, MCP servers (`~/.claude.json`), skills, agents, commands, rules, and `CLAUDE.md`.
+- **Antigravity and Jetski:** Desktop, CLI, and IDE flavors (brain intelligence, skills, plugins, settings, MCP servers), Jetski skills, and `~/.agents/skills`.
+- **Other ecosystems:** Cursor, Codex CLI, GitHub Copilot/VS Code, Cline/Roo Code, Continue, Windsurf, JetBrains AI/Junie, OpenCode, Zed, and Aider.
+- **Repositories:** `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, tool config folders, ignore files, and detected tech stacks.
 
 ## Gotchas
 
-- The scanner runs entirely locally — no data leaves your machine unless `--include-prompts` is passed AND you share the output file
-- Output manifest contains only aggregate statistics by default (counts, tool names, chain fingerprints)
-- API keys, OAuth tokens, and secrets are auto-redacted in the manifest
-- On first run, `npx` downloads the package (~60 KB) — subsequent runs use the cache
-- If the scan takes a long time, it's usually the AI skill suggestion step — use `--skip-suggestions` for fast scans
+- Everything runs locally with zero runtime dependencies. No external calls happen unless AI credentials are set (for skill suggestions) or the release update check runs (disable with `--skip-update-check`).
+- The JSON manifest strips raw settings, markdown contents, policy files, raw prompts across all Antigravity/Jetski flavors, secrets, and OS home paths by default.
+- Non-TTY runs route directly to the headless scanner rather than opening the interactive TUI.
 
 ## Validation
 
-After presenting results, ask the user:
-1. Were there any surprising findings?
-2. Would they like to act on any of the recommendations?
-3. Should we install any of the suggested skills?
+After presenting the report, ask the user:
+1. Which critical or warning findings they want to fix first (or whether to run `doctor --apply`).
+2. Whether any suggested skills should be installed into `~/.gemini/skills/`.

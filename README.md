@@ -5,195 +5,181 @@
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A518-brightgreen)](https://nodejs.org)
 [![License](https://img.shields.io/github/license/pauldatta/gemini-cli-scanner)](LICENSE)
 
-Audit your AI coding tool ecosystem — Gemini CLI, Claude Code, Antigravity 2.0 (Desktop, CLI, IDE), Continue, Windsurf, JetBrains AI, and OpenCode. Extract tribal knowledge from how you *actually* use AI coding tools and surface it as reusable skills, agents, and best practices.
+Zero-dependency security, MCP hygiene, and maturity auditor across 17 AI coding tools: Gemini CLI, Claude Code, Antigravity 2.0 (Desktop, CLI, IDE), Jetski, Agents Hub, Cursor, OpenAI Codex CLI, GitHub Copilot, Cline/Roo Code, Continue, Windsurf, JetBrains AI/Junie, OpenCode, Zed, and Aider.
 
 <p align="center">
   <img src="docs/public/images/tui-main-menu.png" alt="gemini-cli-scanner TUI" width="520">
 </p>
 
-## Quick Start
+## Quick start
 
 ```bash
 npx gemini-cli-scanner
 ```
 
-No install required. Launches an interactive TUI with:
+No install required, zero runtime npm dependencies, Node.js 18+. Running with no flags in an interactive terminal launches the TUI:
 
-| Menu Item | What It Does |
+| Menu item | What it does |
 |:---|:---|
-| **Quick Scan** | Environment scan, optional repo discovery — no API key needed |
-| **Full Scan** | Everything + AI-powered skill suggestions from your conversation patterns |
-| **View Report** | Scrollable markdown report with `t` for TOC section-jump navigation |
-| **Maturity Dashboard** | Score breakdown (0–67), tier, advisory recommendations |
-| **Auth Settings** | Credential switching with `export` hints for session persistence |
+| Quick Scan | Audits local tools and optional repos without skill suggestions (fast, no API key) |
+| Full Scan | Runs the environment audit plus the two-stage Gemini REST skill suggestion pipeline |
+| View Report | Opens the Markdown report with `t` section jump and `/` search |
+| Maturity Dashboard | Displays the 0-100 6-dimension rubric, security and MCP summary, and `a`/`c`/`w` filters |
+| Team Dashboard | Starts the local loopback web dashboard on `127.0.0.1:3847` |
+| Auth Settings | Switches Vertex AI and API key credentials with masked input |
 
-### Headless mode
+### Headless mode, CI gates, diff, and doctor
+
+Passing any flag or subcommand (or running in a non-TTY shell) routes directly to headless mode:
 
 ```bash
+# Quick scan (privacy-collapsed JSON + Markdown)
 npx gemini-cli-scanner --skip-suggestions
-npx gemini-cli-scanner --repos ~/Code --chat-days 30
+
+# Scan code repos recursively and emit JSON, Markdown, SARIF 2.1.0, and HTML
+npx gemini-cli-scanner --repos ~/Code --chat-days 30 --format all
+
+# Compare against a prior scan manifest
+npx gemini-cli-scanner --skip-suggestions --diff ./baseline-manifest.json
+
+# CI gate (exits with code 2 on violation)
+npx gemini-cli-scanner --skip-suggestions --format sarif --min-score 75 --fail-on critical
+
+# Environment doctor (dry-run by default; pass --apply for safe fixes with .bak backups)
+npx gemini-cli-scanner doctor
+npx gemini-cli-scanner doctor --apply
 ```
 
-## What This Does
+## What v4.0 audits
 
-1. **Catalogs** your MCP servers, skills, extensions, agents, policies, and context files
-2. **Analyzes** conversation history — tools, models, topics, prompt patterns
-3. **Scores maturity** (0–67) across 11 categories with actionable recommendations
-4. **Discovers ecosystems** — Gemini CLI, Claude Code, Antigravity (Desktop, CLI, IDE), Continue, Windsurf, JetBrains AI, OpenCode
-5. **Suggests skills** using a two-stage AI pipeline grounded in your real usage data
-6. **Produces** a shareable JSON manifest + markdown report (credentials auto-redacted)
+1. **17 AI coding tools and repositories.** Scans global configs plus repo-level `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `.gemini/`, `.claude/`, `.cursor/`, `.github/copilot-instructions.md`, `.clinerules`/`.roorules`, `.windsurfrules`, `.junie/`, ignore files, and tech stacks.
+2. **Pre-redaction security and MCP hygiene.** Flags hardcoded credentials across 24 patterns, unpinned `npx`/`uvx`/Docker MCP packages, broken local MCP paths, cross-tool MCP conflicts, dangling symlinks, and unsafe permission defaults without ever storing secret values.
+3. **Instruction file audit and `SKILL.md` linter.** Measures always-on startup token tax, finds dead local links and `@include` refs, catches cross-tool rule drift and conflicting directives, and lints `SKILL.md` frontmatter, size, links, secrets, and tool lock-in.
+4. **0-100 governance scoring.** Scores 6 weighted dimensions with prioritized Top Score-Lift Actions and caps maturity at Intermediate when critical findings stay open.
+5. **Hybrid skill suggestions.** Generates offline deterministic `SKILL.md` templates with no API key, and adds a zero-SDK two-stage Gemini REST pipeline when credentials are configured.
+6. **Multi-format reporting and Team Dashboard.** Exports privacy-collapsed JSON, Markdown, SARIF 2.1.0, standalone strict-CSP HTML, and aggregates team manifests in a hardened local web dashboard.
 
-## Maturity Model
+Read the full breakdown in [What changed in v4.0](docs/guide/v4-enhancements.md).
 
-The advisory engine evaluates 11 categories and assigns a maturity tier:
+## Maturity model
 
-| Tier | Score | What It Means |
+The 0-100 rubric evaluates 6 dimensions (`security_policy` 25, `mcp_governance` 15, `context_memory` 20, `skill_workflow` 20, adaptive `cross_tool` 10, `ops_readiness` 10) and assigns a tier:
+
+| Tier | Score | Meaning |
 |:---|:---|:---|
-| 🌱 Getting Started | 0–33 | Basic install, minimal config |
-| 🔧 Intermediate | 34–46 | Active usage with some governance |
-| ⚡ Advanced | 47–60 | Strong policies, skills, MCP governance |
-| 🏆 Expert | 61–67 | Full-stack: hooks, extensions, context architecture |
+| 🟢 Expert | 90-100 | Hardened policies, governed MCP servers, clean memory and skills, active hooks, zero critical findings |
+| 🔵 Advanced | 70-89 | Strong policies, structured context, healthy MCP and skills, zero critical findings |
+| 🟡 Intermediate | 50-69 | Active usage with partial governance, or capped here by an unresolved critical finding |
+| 🟠 Getting Started | 0-49 | Initial install or minimal governance config |
 
-📖 **[Full scoring breakdown and category details →](docs/reference/advisory-engine.md)**
+Unresolved `critical` findings cap the tier at `🟡 Intermediate` regardless of raw score.
 
-## Install as Agent Skill
+See [Advisory engine and maturity rubric](docs/reference/advisory-engine.md) for all 6 dimensions and the complete `GCS-*` rule ID catalog.
 
-Install as a reusable agent skill so your AI assistant knows how to scan on demand:
+## Install as agent skill or Gemini CLI extension
 
 ```bash
+# Agent skill (works across Gemini CLI, Claude Code, Cursor, Codex, and more)
 npx skills add pauldatta/gemini-cli-scanner@scan -g -y
-```
 
-Then just ask: *"scan my environment"* or *"audit my setup"*.
-
-## Install as Extension
-
-For `/scan` commands inside Gemini CLI:
-
-```bash
+# Gemini CLI extension (/scan and /scan-repos slash commands, zero install step)
 gemini extensions install https://github.com/pauldatta/gemini-cli-scanner
 ```
 
-## Partial Environments
+## Partial environments
 
-The scanner works even when Gemini CLI is not installed. When `~/.gemini` is missing:
+When `~/.gemini` does not exist, the scanner sets `gemini_cli_installed: false`, skips Gemini-only checks, and audits all other installed tools and repositories cleanly with exit code `0`.
 
-- Gemini-specific sub-scans (settings, skills, conversations, memory) are skipped
-- All other AI tool scans (Claude Code, Windsurf, Continue, JetBrains AI, OpenCode) run normally
-- Repository-level scans (GEMINI.md, CLAUDE.md, local `.gemini/` configs) proceed as usual
-- The report includes a prominent installation banner and the ecosystem table marks Gemini CLI as "❌ Not installed"
+## Optional AI credentials
 
-This means your team can collect scan reports from everyone — including engineers who haven't adopted Gemini CLI yet — for a complete picture.
-
-## Configure (for AI skill suggestions)
+Offline deterministic skill suggestions work with no credentials. To enable the two-stage Gemini REST pipeline, set one of:
 
 ```bash
-# Option A: Vertex AI
-export GOOGLE_CLOUD_PROJECT="your-project"
+# Option A: Gemini Developer API (GEMINI_API_KEY or GOOGLE_API_KEY)
+export GEMINI_API_KEY="your-key"
 
-# Option B: API key
-export GOOGLE_API_KEY="your-key"
+# Option B: Vertex AI via gcloud ADC
+export GOOGLE_CLOUD_PROJECT="your-gcp-project"
 ```
 
-Without these, the scanner runs fully — it just skips AI-powered skill suggestions.
+See [Skill suggestions](docs/reference/skill-suggestions.md) for live model chains, `--model` overrides, and clustering thresholds.
 
-📖 **[Skill suggestion pipeline details →](docs/reference/skill-suggestions.md)**
-
-## CLI Options
+## CLI options
 
 ```
-npx gemini-cli-scanner [OPTIONS]
+gemini-cli-scanner [scan | doctor | diff | dashboard] [OPTIONS]
 
---version, -v         Show version and exit
---gemini-dir PATH     Path to .gemini dir (default: ~/.gemini)
---home-dir PATH       Home directory for Claude scanning (default: ~)
---output-dir PATH     Output directory (default: ./scan-results)
---repos PATH [PATH..] Code repo paths or parent directories to scan
---repo-depth N        Max depth for recursive repo discovery (default: 3)
---chat-days N         Only include conversation data from the last N days
---skip-suggestions    Skip AI skill suggestion (no API key needed)
---json-only           Output JSON only, no markdown report
---include-prompts     Include raw prompts, topics, and project names in output manifest
---skip-update-check   Don't check GitHub for newer versions
+-v, --version              Show version and exit
+-h, --help                 Show usage help and exit
+--gemini-dir PATH          Path to .gemini dir (defaults to <home-dir>/.gemini)
+--home-dir PATH            Home directory for ecosystem scans (default: ~)
+-o, --output, --output-dir Output directory (default: ./scan-results)
+--repos PATH [PATH..]      Code repo paths or parent directories to scan
+--repo-depth N             Max recursive repo discovery depth (default: 3, 1-20)
+--chat-days N              Limit conversation and Antigravity history to last N days
+--only LIST                Comma-separated scanner allowlist
+--exclude LIST             Comma-separated scanners to skip
+--format FMT               Output format: md | json | sarif | html | all (default: md)
+--json-only                Write JSON manifest only (alias for --format json)
+--json                     Write JSON manifest to stdout (implies --quiet)
+-q, --quiet                Suppress progress output
+--diff PATH                Compare against a baseline manifest JSON
+--min-score N              CI gate: exit 2 if maturity score < N (0-100)
+--fail-on LEVEL            CI gate: exit 2 on critical or warning findings
+--fix                      Run environment doctor checks (dry-run by default)
+--apply                    With doctor/--fix, apply safe non-destructive fixes (.bak backups)
+--skip-suggestions         Skip skill suggestion step
+--model ID                 Override Gemini model ID for AI skill suggestions
+--include-prompts          Disable privacy collapse in JSON manifest
+--skip-update-check        Skip remote release check
 ```
 
-## Team Dashboard
+See [CLI and TUI reference](docs/reference/cli-tui.md) for every flag, exit code, and keyboard shortcut.
 
-Aggregate scan reports from your team into a single leadership dashboard:
+## Team dashboard
+
+Aggregate privacy-collapsed engineer manifests in a local web dashboard bound to `127.0.0.1:3847`:
 
 ```bash
-# Auto-discovers reports in ./scan-results/, ./reports/, or current dir
-npx gemini-cli-scanner dashboard
-
-# Or point at a specific folder
 npx gemini-cli-scanner dashboard --source ~/team-reports/
 ```
 
-Opens a browser dashboard at `http://localhost:3847` showing:
+Features include chronological maturity trend charts, Security and MCP Hygiene rollups, Top Recurring Findings, tabbed CLI Detection / Engineer x Tool / Gap matrices, interactive Toolkit Candidates sliders and assembly, searchable/sortable Scorecards with sparklines, Light/Dark themes, and formula-safe CSV/JSON/Markdown exports. Protected with loopback-only default bind, per-request nonce CSP, zero external CDNs, zero `innerHTML`, `Host` DNS-rebinding checks, and same-origin `POST` CSRF protection.
 
-| Section | What It Shows |
-|:---|:---|
-| **Overview Cards** | Team coverage, average maturity score, top risk |
-| **Maturity Distribution** | Expert/Advanced/Intermediate/Getting Started breakdown |
-| **CLI Detection** | Which AI coding tools (Gemini CLI, Claude Code, Windsurf, etc.) are installed per engineer |
-| **Toolkit Candidates** | Skills and MCP servers shared across engineers — select and assemble into a toolkit spec |
-| **Policy Compliance** | YOLO gaps, missing deny rules, mode coverage |
-| **Tool Chain Patterns** | Behavioral sequences repeated across the team (automation candidates) |
-| **Reporter Scorecards** | Per-engineer score, trend arrows, expandable drill-down |
+See [Team dashboard](docs/guide/dashboard.md) for setup, naming conventions, and security details.
 
-### How It Works
+## Privacy and redaction
 
-1. Engineers run `npx gemini-cli-scanner` and save their `gemini-env-manifest.json` to a shared folder
-2. Leader runs `npx gemini-cli-scanner dashboard --source ./that-folder/`
-3. Dashboard reads all manifests, deduplicates, and builds a cumulative `team-state.json`
-4. Click **Sync** to pick up new reports. Click **Assemble** to generate a toolkit spec from selected candidates
-
-### Options
-
-```
-npx gemini-cli-scanner dashboard [OPTIONS]
-
---source PATH    Folder containing manifest JSON files (auto-discovers if omitted)
---port PORT      Server port (default: 3847)
-```
-
-## Output
-
-After running, check `scan-results/`:
-
-- **`gemini-env-manifest.json`** — Structured data for aggregation
-- **`gemini-env-report.md`** — Human-readable report with scores, recommendations, and skills
-
-## Privacy & Redaction
-
-Auto-redacted: API keys (`AIza...`, `sk-...`), OAuth tokens (`ya29...`), GitHub PATs (`ghp_...`), and any field named `token`, `secret`, `password`, or `api_key`.
-
-**Privacy by default (v3.5.6+):** The output manifest (`gemini-env-manifest.json`) contains only aggregate statistics — counts, tool names, model usage, and chain fingerprints. Raw user prompts, thought topics, and project names are not written to disk. The AI skill pipeline uses full data in-memory. Use `--include-prompts` to include raw data for local analysis. The markdown report always retains full detail as a local-only artifact.
-
-**Not touched:** Shell history, browser data, or files outside `~/.gemini/`, `~/.claude/`, and `--repos` paths.
+- **24 secret patterns and substring key matching (`lib/redact.js`):** Redacts Google, Anthropic, OpenAI (`sk-proj-`, `sk-`), GitHub (`gh[pousr]_`, `github_pat_`), AWS, PEM private keys, JWTs, `Bearer`/`Basic` auth, credentialed URLs, Slack, HuggingFace, GitLab, npm, PyPI, Notion, Linear, Tavily, and Perplexity secrets while preserving `${ENV_VAR}` indirections.
+- **Privacy by default (`lib/privacy.js`):** Strips raw settings, markdown contents, raw policy TOML files, Antigravity CLI import manifests, and raw prompts/tool chains across Gemini CLI, Antigravity Desktop/CLI/IDE, and Jetski before writing `gemini-env-manifest.json`. Replaces OS home paths with `~` and anonymizes repo and private project names. Pass `--include-prompts` only for local uncollapsed analysis.
 
 ## Documentation
 
-| Doc | Description |
+| Guide or reference | What it covers |
 |:---|:---|
-| 📊 [Advisory Engine](docs/reference/advisory-engine.md) | Scoring categories, maturity tiers, detailed point breakdowns |
-| 🔍 [Scanning Reference](docs/reference/scanning.md) | What gets scanned, recursive discovery, ecosystem detection |
-| 🤖 [Skill Suggestions](docs/reference/skill-suggestions.md) | Two-stage AI pipeline, quality standards, methodology |
-| 👥 [For Teams](docs/guide/teams.md) | Cross-team aggregation, maturity benchmarking, enterprise patterns |
-| 🌐 [Full Documentation](https://pauldatta.github.io/gemini-cli-scanner/) | VitePress docs site with search, dark mode, and all guides |
+| [What changed in v4.0](docs/guide/v4-enhancements.md) | Root causes of v3.x bugs fixed, architecture, new features, migration notes |
+| [Quick start](docs/guide/quick-start.md) | `npx`, headless scans, SARIF/HTML, CI gates, doctor, extension install |
+| [Team dashboard](docs/guide/dashboard.md) | Launch flags, naming, trends, adoption matrices, toolkit assembly, security model |
+| [For teams](docs/guide/teams.md) | Multi-engineer collection, mixed environments, enterprise governance |
+| [What gets scanned](docs/reference/scanning.md) | All 17 AI tools, repo configs, pre-redaction MCP hygiene, privacy guarantees |
+| [CLI and TUI reference](docs/reference/cli-tui.md) | Every CLI flag, subcommand, exit code, env var, and TUI shortcut |
+| [Advisory engine](docs/reference/advisory-engine.md) | 0-100 6-dimension rubric, tier cap, full `GCS-*` rule ID catalog |
+| [Skill suggestions](docs/reference/skill-suggestions.md) | Offline deterministic engine, live Gemini REST pipeline, clustering, self-linting |
+| [Sample report](reports/SAMPLE_REPORT.md) | Genuine v4.0 Markdown output generated from a synthetic fixture |
+| [Full docs site](https://pauldatta.github.io/gemini-cli-scanner/) | VitePress documentation site with local search and dark mode |
 
-## Developer Install
+## Developer install
 
 ```bash
 git clone https://github.com/pauldatta/gemini-cli-scanner.git
 cd gemini-cli-scanner
+npm test      # Native node --test suite (zero npm install needed)
 make          # Interactive TUI
-make test     # 263 tests across 12 test files
 ```
 
 ## Contributing
 
-Issues are [automatically triaged](https://github.com/pauldatta/gemini-cli-scanner/actions/workflows/issue-triage.yml) by Gemini. Use the issue templates for [bug reports](.github/ISSUE_TEMPLATE/bug_report.yml) and [feature requests](.github/ISSUE_TEMPLATE/feature_request.yml). Collaborators can re-triage by commenting `/triage`.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Issues are triaged by [GitHub Actions](.github/workflows/issue-triage.yml). Use the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) and [feature request](.github/ISSUE_TEMPLATE/feature_request.yml) templates.
 
 ## License
 

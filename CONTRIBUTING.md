@@ -1,128 +1,122 @@
 # Contributing to gemini-cli-scanner
 
-Guide for humans and coding agents. Follow these rules to make clean, mergeable contributions.
+Guide for humans and coding agents working on `gemini-cli-scanner` v4.0.
 
 ## Architecture
 
 ```
-scanner.js          CLI entry point, flag parsing, collapseForPrivacy(), serialization
-tui.js              Interactive terminal UI (spawns scanner.js)
+scanner.js                 Headless CLI entry point, strict arg parsing, pipeline, CI gates
+tui.js                     Interactive TUI and npm bin router (forwards headless flags and non-TTY to scanner.js)
 lib/
-  scanners.js       All scan* functions (scanSettings, scanSkills, scanConversations, etc.)
-  suggest.js        Two-stage AI pipeline (identifier → writer), evidence gating
-  report.js         Markdown report generator (computeScore, generateReport)
-  advisor.js        Maturity advisory engine (11 categories, 0–67 scoring)
-  redact.js         Credential redaction (API keys, tokens, PATs)
-  toml-lite.js      Lightweight TOML parser for policy files
-  dashboard/        Team dashboard (aggregator + HTML + HTTP server)
-skills/             Gemini CLI extension skill definitions
-test/               Node.js native test runner (node --test)
-docs/               GitHub Pages (Docsify + landing page)
+  scanners.js              All 28 scan* functions across 17 AI tools, repos, memory, and pre-redaction MCP hygiene
+  redact.js                24 secret patterns, substring key matching, value-free detectSecrets()
+  privacy.js               Pure deep-clone collapseForPrivacy() and sanitizePath()
+  toml-lite.js             Zero-dep TOML parser for Gemini policies and Codex config.toml
+  scoring.js               0-100 6-dimension governance rubric and top score-lift actions
+  advisor.js               Advisory engine (GCS-* rule IDs), instruction audit, skill linter, critical tier cap
+  gemini-client.js         Zero-dep Node 18+ fetch client for Gemini Developer API and Vertex AI
+  suggest.js               Hybrid offline deterministic + two-stage Gemini REST skill suggestion engine
+  diff.js                  Scan-to-scan diffManifests() compatible with v3 and v4 manifests
+  doctor.js                Dry-run-by-default environment doctor with safe --apply scaffolding (.bak backups)
+  report.js                Markdown report generator (re-exports computeScore)
+  reporters/
+    sarif.js               SARIF 2.1.0 reporter for GitHub Code Scanning and CI
+    html.js                Standalone zero-CDN HTML reporter with per-render CSP nonce
+  dashboard/
+    aggregator.js          Hardened v2 team aggregator (trends, matrices, security/MCP hygiene, prototype-safe maps)
+    server.js              Loopback HTTP server (127.0.0.1, nonce CSP, Host/CSRF validation, atomic state writes)
+    dashboard.html         Single-file SPA with zero innerHTML, zero inline handlers, and zero external CDNs
+commands/                  Gemini CLI extension /scan and /scan-repos slash commands
+skills/                    Agent skill definitions (skills/env-scanner, skills/scan)
+test/                      Node.js native test runner suites (node --test)
+docs/                      VitePress documentation site (separate docs/package.json)
 ```
 
-## Critical Rules
+## Non-negotiable rules
 
-### Privacy-by-default (v3.5.6+)
+### True zero runtime dependencies
 
-The manifest output uses a **collapse-to-counts** privacy model:
+The root package has zero npm dependencies (`"dependencies": {}` in `package.json`) and no committed `node_modules/`. Do not add runtime dependencies. Everything runs on Node.js 18+ built-in modules (`node:fs`, `node:os`, `node:path`, `node:crypto`, `node:http`, `node:https`, `node:util`, `node:child_process`, `node:readline`, `node:test`, `node:assert`, and global `fetch`).
 
-- `collapseForPrivacy()` in `scanner.js` strips `user_prompts`, `thought_topics_top_15`, `projects`, `tool_chains`, and repo names/paths from the JSON manifest
-- These are replaced with `user_prompt_count`, `topic_count`, `project_count`, and `repo_count`
-- The AI synthesis pipeline (`suggest.js`) uses full in-memory data before serialization
-- The markdown report is generated from the **unredacted** in-memory manifest (clone-on-serialize)
-- `--include-prompts` bypasses collapse for local power-user analysis
+`docs/` has its own `docs/package.json` for VitePress and ignores `docs/node_modules/` in `docs/.gitignore`.
 
-**When adding new data to the manifest:** If it contains user-generated text, PII, or project identifiers, add a collapse rule to `collapseForPrivacy()` and a test in `test/privacy.test.js`.
+### Privacy-by-default
 
-### Zero dependencies
+`collapseForPrivacy()` in `lib/privacy.js` is a pure deep-clone function that sanitizes the manifest before writing `gemini-env-manifest.json`:
 
-This project has **no npm dependencies**. Do not add any. Everything uses Node.js built-in modules (`fs`, `path`, `crypto`, `http`, `readline`, `child_process`, `node:test`, `node:assert`).
+- Strips `_raw_settings`, `settings._raw`, all raw markdown `content`, `policies.files`, `antigravity_cli.import_manifest`, and raw `user_prompts` and `tool_chains` across Gemini CLI, Antigravity Desktop/CLI/IDE, and Jetski.
+- Replaces OS home directory prefixes with `~` and anonymizes repository names and paths to `repo-1`, `repo-2`, and so on across `repos`, `mcp_inventory`, `security_findings`, `instruction_files`, `advisory`, and `doctor`.
+- Preserves aggregate metrics, `chain_patterns`, `command_verbs`, `sophistication_score`, `advisory`, `diff`, `ci_gate`, and value-free hygiene findings.
+- `--include-prompts` disables collapse for local analysis. The Markdown and HTML reports use the in-memory manifest locally.
 
-### Test requirements
+When adding any field that may contain user text, file contents, credentials, or local paths, update `lib/privacy.js` and add adversarial assertions in `test/privacy.test.js`.
 
-- Test runner: `node --test` (Node.js native, no frameworks)
-- All tests must pass before commit: `node --test`
-- Current count: 233 tests across 11 test files
-- Tests are co-located in `test/` with `*.test.js` naming
-- New features must include tests. No exceptions.
+### Credential redaction and secret detection
 
-### Version cadence
+`lib/redact.js` exports `redact`, `redactDict`, `redactValue`, `REDACT_PATTERNS`, `SENSITIVE_KEYS`, `detectSecrets`, `isSensitiveKey`, `isEnvVarRef`, and `looksLikePlaceholder`.
 
-- Follows semver: `3.x.y`
-- Bump in `package.json` only, scanner.js reads from `package.json` at build time via `VERSION` constant (keep both in sync)
-- Update version in: `package.json`, `scanner.js` (`VERSION` const), `docs/index.html`, `docs/_coverpage.md`, `skills/env-scanner/SKILL.md`, `scanner-GEMINI.md`
+- Never store raw unredacted config objects on the manifest.
+- Extract security signals before redacting, recording only `{ type, line }` or `{ field, secret_type }` and never the secret value.
+- Pipe any serialized config dictionary through `redactDict()`.
 
-### Credential redaction
+### Dashboard and HTML security
 
-`lib/redact.js` auto-strips: `AIza*`, `sk-*`, `ya29*`, `ghp_*`, and fields named `token`, `secret`, `password`, `api_key`. When adding new scanner output that may contain secrets, pipe it through `redactDict()`.
+Any change to `lib/dashboard/server.js`, `lib/dashboard/dashboard.html`, or `lib/reporters/html.js` must preserve:
 
-## Adding a New Scanner
+- Loopback-only default bind (`127.0.0.1`), `Host` allowlist, same-origin CSRF checks on `POST`, no wildcard CORS, and per-request nonce CSP with no external CDNs.
+- Zero `innerHTML`, zero inline `onclick` or `style` attributes, and safe script JSON escaping (`\u003c`, `\u003e`, `\u0026`, `\u2028`, `\u2029`) with function replacers.
+- `Object.create(null)` or `Map` for all dynamic keys (filenames, reporter labels, skill names, MCP server names).
 
-1. Add `scanNewThing()` to `lib/scanners.js` — return `{ found: boolean, ...data }`
-2. Wire it into `scanner.js` main flow (after the scan loop, before suggestions)
-3. Add the data to `generateReport()` in `lib/report.js` if it should appear in the markdown
-4. Add advisory rules in `lib/advisor.js` if the feature has maturity implications
-5. If the data contains PII/user text, add a collapse rule in `collapseForPrivacy()`
-6. Add tests in `test/scanners.test.js` (or a new test file)
-7. Update `docs/scanning.md` reference table
+### Tests
 
-## Adding a New CLI Flag
+- Runner: `node --test test/*.test.js` (zero test frameworks).
+- Run `npm test` before committing. Every new feature or bug fix requires unit tests under `test/`.
+- Clean up temporary directories in `after` or `afterEach` hooks.
 
-1. Add to `parseArgs` options in `scanner.js` (alphabetical order in the options object)
-2. Wire into the main flow
-3. Update the flags table in:
-   - `README.md`
-   - `skills/env-scanner/SKILL.md`
-   - `docs/quick-start.md` (if user-facing)
+### Version synchronization
 
-## AI Suggestion Pipeline
+`scanner.js` and `tui.js` read `VERSION` dynamically from `package.json`, and `docs/.vitepress/config.mjs` reads `package.json` at build time. When bumping versions, keep `package.json` and `gemini-extension.json` identical. CI enforces version parity on every PR and release tag.
 
-The pipeline in `lib/suggest.js` has two stages:
+## Adding a new scanner
 
-1. **Identifier** (`buildIdentifierPrompt`): Uses flash-lite to extract skill candidates from tool usage, chain patterns, domain topics, and repo configs. Evidence-gated — skips API call if < 10 prompts or patterns in only 1 project.
-2. **Writer** (`buildSingleSkillWriterPrompt`): Uses pro to write full SKILL.md files in parallel for each candidate.
+1. Add `scanNewTool(home, opts)` to `lib/scanners.js`, returning `{ found: boolean, ...data }`.
+2. Reuse `isDirOrSymlinkDir()`, `isFileOrSymlinkFile()`, `analyzeMcpServers()`, `parseSkillsDir()`, and `buildInstructionFile()` so security hygiene, instruction auditing, and symlink safety apply automatically.
+3. Wire the scanner into `scanner.js` (and `ALL_SCANNERS` for `--only`/`--exclude`).
+4. Update `lib/privacy.js` if the output holds paths or user text, and add privacy tests.
+5. Surface the tool in `lib/scoring.js`, `lib/diff.js`, `lib/report.js`, and `lib/dashboard/aggregator.js`.
+6. Add unit tests in `test/ecosystem.test.js` or `test/scanners.test.js` and document the paths in `docs/reference/scanning.md`.
 
-Domain topics (`thought_topics_top_15`) are injected into the identifier prompt to improve skill relevance. When modifying the pipeline, ensure raw data stays in-memory and never leaks to the serialized manifest (unless `--include-prompts`).
+## Adding a CLI flag
 
-## Commit Messages
+1. Add the option and strict validation to `parseArgs()` in `scanner.js` and document it in `getHelpText()`.
+2. Confirm `tui.js` routes the flag to `scanner.js` via `resolveCliRoute()`.
+3. Update `README.md`, `docs/reference/cli-tui.md`, `docs/guide/quick-start.md`, and `skills/env-scanner/SKILL.md`.
 
-Use conventional commits:
-- `feat:` — new capability
-- `fix:` — bug fix
-- `docs:` — documentation only
-- `test:` — test additions/changes
-- `refactor:` — code change with no behavior change
-
-## Running Locally
+## Running locally
 
 ```bash
-# Run tests
-node --test
+# Run full test suite (no npm install needed at root)
+npm test
 
-# Quick scan (no API)
+# Quick scan
 node scanner.js --skip-suggestions --skip-update-check
 
-# Full scan with AI
-GOOGLE_API_KEY=AIza... node scanner.js
+# All report formats
+node scanner.js --skip-suggestions --format all
 
-# TUI
+# Doctor dry-run
+node scanner.js doctor
+
+# Interactive TUI
 node tui.js
 
-# Dashboard
-node scanner.js dashboard --source ./scan-results
+# Team dashboard
+node tui.js dashboard --source ./scan-results
+
+# Build VitePress docs
+cd docs && npm ci && npm run docs:build
 ```
 
-## File Size Awareness
+## Commit messages
 
-This is a single-file-per-concern codebase. Key files and approximate sizes:
-
-| File | Lines | Role |
-|:---|:---|:---|
-| `scanner.js` | ~250 | Entry point + privacy |
-| `tui.js` | ~830 | Interactive UI |
-| `lib/scanners.js` | ~800 | All scan functions |
-| `lib/suggest.js` | ~380 | AI pipeline |
-| `lib/report.js` | ~400 | Report generation |
-| `lib/advisor.js` | ~600 | Advisory engine |
-
-Keep files focused. Don't merge concerns across files.
+Use conventional commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `ci:`.

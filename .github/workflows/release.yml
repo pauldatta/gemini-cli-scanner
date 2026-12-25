@@ -19,8 +19,19 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Verify zero-dependency packaging and tag version parity
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const assert = require("node:assert/strict");
+            assert.equal(fs.existsSync("node_modules"), false, "Root node_modules must not exist");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const ext = JSON.parse(fs.readFileSync("gemini-extension.json", "utf8"));
+            assert.equal(ext.version, pkg.version, "gemini-extension.json version must match package.json");
+            assert.equal(process.env.TAG_NAME, `v${pkg.version}`, "Git tag must match package.json version");
+          '
 
       - name: Run tests
         run: npm test

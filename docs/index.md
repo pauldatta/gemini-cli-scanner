@@ -3,53 +3,53 @@ layout: home
 
 hero:
   name: gemini-cli-scanner
-  text: AI Coding Environment Scanner
-  tagline: Audit and discover patterns across your AI coding tool ecosystem. Now with Antigravity 2.0 support.
+  text: AI coding environment auditor
+  tagline: Zero-dependency security, MCP hygiene, maturity scoring, and team governance across 17 AI coding tools.
   actions:
     - theme: brand
-      text: Quick Start
+      text: Quick start
       link: /guide/quick-start
     - theme: alt
-      text: What Gets Scanned
-      link: /reference/scanning
+      text: What changed in v4.0
+      link: /guide/v4-enhancements
+    - theme: alt
+      text: Team dashboard
+      link: /guide/dashboard
     - theme: alt
       text: GitHub
       link: https://github.com/pauldatta/gemini-cli-scanner
 
 features:
-  - icon: 🔍
-    title: Scan & Detect
-    details: Scans a 9-tool ecosystem — Gemini CLI, Claude Code, Antigravity (Desktop, CLI, IDE), Continue, Windsurf, JetBrains AI, OpenCode. All processing is local. Output contains only aggregate statistics by default.
-  - icon: 🔗
-    title: Antigravity 2.0 Deep Scan
-    details: Per-flavor brain intelligence across Desktop, CLI, and IDE. Parses transcript.jsonl for tool usage, user prompts, and artifacts. Extracts CLI plugins, settings, history, and Gemini CLI migration status.
-  - icon: 🧠
-    title: Memory & Policy Audit
-    details: Maps your 4-tier memory hierarchy, audits v0.40+ policy rules (modes, mcpName, denyMessage), and detects skill extraction agent health.
-  - icon: 🤖
-    title: Evidence-Gated Suggestions
-    details: A two-stage Gemini pipeline with cost-efficient evidence gating — only calls the API when behavioral patterns are strong enough.
-  - icon: 📊
-    title: Maturity Scoring
-    details: Scores your environment 0–67 across 11 categories — policy hygiene, memory architecture, skill extraction, and more. Actionable, doc-linked recommendations.
-  - icon: 🏢
-    title: Team Dashboard
-    details: Aggregate scan reports from your team into a leadership dashboard. Surface shared skills, MCP baselines, policy gaps, and assemble standardization toolkits.
+  - title: 17-tool ecosystem coverage
+    details: Audits Gemini CLI, Claude Code, Antigravity (Desktop, CLI, IDE), Jetski, Agents Hub, Cursor, Codex CLI, GitHub Copilot, Cline/Roo, Continue, Windsurf, JetBrains AI/Junie, OpenCode, Zed, and Aider with zero npm dependencies.
+  - title: Security and MCP hygiene
+    details: Checks MCP configs, instruction files, and SKILL.md files before redaction for 24 secret patterns, unpinned npx or uvx packages, broken local paths, dangling symlinks, and duplicate server definitions.
+  - title: 0-100 governance rubric
+    details: Scores environments across 6 transparent dimensions (Security and Policy, MCP Governance, Context and Memory, Skills and Workflows, Cross-Tool Hygiene, Operational Readiness) and caps tiers at Intermediate when critical findings stay open.
+  - title: Instruction audit and skill linter
+    details: Measures startup token tax, finds dead file and @include references, catches cross-tool rule drift and conflicting package-manager directives, and lints SKILL.md frontmatter across every scanned tool.
+  - title: Multi-format reports and CI gates
+    details: Exports privacy-collapsed JSON, Markdown, SARIF 2.1.0 for GitHub Code Scanning, and standalone strict-CSP HTML reports. Supports baseline diffs, dry-run doctor fixes, and --min-score or --fail-on CI gates.
+  - title: Hardened local team dashboard
+    details: Aggregates engineer manifests on 127.0.0.1 with nonce CSP, trend charts, security rollups, Engineer x Tool and Gap matrices, toolkit assembly, and one-click CSV, JSON, and Markdown exports.
 ---
 
-## Install
+## Install and run
+
+Launch the interactive TUI or run headless directly with `npx`:
 
 ```bash
 npx gemini-cli-scanner
+npx gemini-cli-scanner --skip-suggestions --format all
 ```
 
-Or install as an agent skill:
+Install as an agent skill for on-demand audits:
 
 ```bash
 npx skills add pauldatta/gemini-cli-scanner@scan -g -y
 ```
 
-Or install as a Gemini CLI extension:
+Install as a Gemini CLI extension for `/scan` and `/scan-repos` commands:
 
 ```bash
 gemini extensions install https://github.com/pauldatta/gemini-cli-scanner

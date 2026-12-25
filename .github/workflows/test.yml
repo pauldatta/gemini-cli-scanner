@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v6
 
@@ -24,8 +24,57 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Verify zero-dependency packaging and engine metadata
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const assert = require("node:assert/strict");
+            assert.equal(fs.existsSync("node_modules"), false, "Root node_modules must not exist");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            assert.deepEqual(pkg.dependencies || {}, {}, "Runtime dependencies must be empty");
+            assert.equal(pkg.engines?.node, ">=18.0.0", "engines.node must declare >=18.0.0");
+          '
 
-      - name: Run tests
+      - name: Verify version parity across metadata and CLI bins
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const assert = require("node:assert/strict");
+            const { execFileSync } = require("node:child_process");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const ext = JSON.parse(fs.readFileSync("gemini-extension.json", "utf8"));
+            assert.equal(ext.version, pkg.version, "gemini-extension.json version must match package.json");
+            const tuiVer = execFileSync(process.execPath, ["tui.js", "--version"], { encoding: "utf8" }).trim();
+            const scanVer = execFileSync(process.execPath, ["scanner.js", "--version"], { encoding: "utf8" }).trim();
+            assert.equal(tuiVer, `gemini-cli-scanner v${pkg.version}`, "tui.js --version mismatch");
+            assert.equal(scanVer, `gemini-cli-scanner v${pkg.version}`, "scanner.js --version mismatch");
+          '
+
+      - name: CLI bin smoke tests
+        run: |
+          node tui.js --version
+          node tui.js --help
+          node scanner.js --version
+          node scanner.js --help
+
+      - name: Run unit tests (zero install)
         run: npm test
+
+  docs-build:
+    name: Build VitePress Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install docs dependencies
+        run: cd docs && npm ci
+
+      - name: Build VitePress site
+        run: cd docs && npm run docs:build

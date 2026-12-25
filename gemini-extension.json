@@ -1,17 +1,23 @@
 {
   "name": "gemini-cli-scanner",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "contextFileName": "scanner-GEMINI.md",
   "settings": [
     {
       "name": "Google Cloud Project",
-      "description": "GCP project ID for Vertex AI-based skill suggestions. If not set, falls back to GOOGLE_API_KEY.",
+      "description": "GCP project ID for Vertex AI skill suggestions. If not set, falls back to GEMINI_API_KEY or GOOGLE_API_KEY.",
       "envVar": "GOOGLE_CLOUD_PROJECT",
       "sensitive": false
     },
     {
+      "name": "Gemini API Key",
+      "description": "Gemini Developer API key for AI skill suggestions (GEMINI_API_KEY). Offline deterministic suggestions run without a key.",
+      "envVar": "GEMINI_API_KEY",
+      "sensitive": true
+    },
+    {
       "name": "Google API Key",
-      "description": "Gemini API key for AI skill suggestions. Only needed if not using Vertex AI (Google Cloud Project).",
+      "description": "Fallback Gemini API key environment variable (GOOGLE_API_KEY) for compatibility with existing setups.",
       "envVar": "GOOGLE_API_KEY",
       "sensitive": true
     }

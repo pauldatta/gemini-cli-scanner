@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Keep GitHub Actions up to date
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
@@ -11,15 +10,13 @@ updates:
     commit-message:
       prefix: 'ci'
 
-  # Monitor npm for any future dependencies
   - package-ecosystem: 'npm'
-    directory: '/'
+    directory: '/docs'
     schedule:
       interval: 'weekly'
       day: 'monday'
     labels:
-      - 'area/scanner'
+      - 'area/docs'
     commit-message:
-      prefix: 'deps'
-    # We're zero-dependency today — this catches devDependency drift
+      prefix: 'docs(deps)'
     open-pull-requests-limit: 5
