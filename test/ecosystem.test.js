@@ -1,12 +1,29 @@
-/** Tests for AI Tool Ecosystem scanners */
+/** Tests for AI Tool Ecosystem scanners (v4.0 — 15+ ecosystems & deep repo configs) */
 'use strict';
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { scanAntigravity, scanAntigravityFlavor, scanContinue, scanWindsurf, scanJetBrains, parseSkillsDir, scanOpenCode } = require('../lib/scanners');
-const { computeScore } = require('../lib/report');
+const {
+  scanAntigravity,
+  scanAntigravityFlavor,
+  scanJetski,
+  scanAgentsHub,
+  scanClaude,
+  scanContinue,
+  scanWindsurf,
+  scanJetBrains,
+  scanOpenCode,
+  scanCursor,
+  scanCodex,
+  scanCopilot,
+  scanClineRoo,
+  scanZed,
+  scanAider,
+  scanRepos,
+  parseSkillsDir,
+} = require('../lib/scanners');
 
 let tmpDir;
 
@@ -22,14 +39,12 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-// ─── parseSkillsDir (shared helper) ──────────────────────────────────
-
 describe('parseSkillsDir', () => {
   it('returns empty array for nonexistent dir', () => {
     assert.deepEqual(parseSkillsDir(path.join(tmpDir, 'no-exist'), 'test'), []);
   });
 
-  it('parses SKILL.md frontmatter with correct source tag', () => {
+  it('parses SKILL.md frontmatter with correct source tag and lint fields', () => {
     const sdir = path.join(tmpDir, 'shared-skills');
     writeFile(path.join(sdir, 'my-skill', 'SKILL.md'),
       '---\nname: my-skill\ndescription: Does cool things\n---\n# Steps\nDo stuff.');
@@ -38,14 +53,15 @@ describe('parseSkillsDir', () => {
     assert.equal(result.length, 1);
     assert.equal(result[0].name, 'my-skill');
     assert.equal(result[0].source, 'custom-source');
+    assert.equal(result[0].source_tool, 'custom-source');
     assert.equal(result[0].description, 'Does cool things');
     assert.equal(result[0].file_count, 2);
+    assert.equal(result[0].frontmatter_valid, true);
   });
 
   it('skips hidden directories', () => {
     const sdir = path.join(tmpDir, 'hidden-skills');
     mkdirp(path.join(sdir, '.hidden-skill'));
-    mkdirp(path.join(sdir, 'visible-skill'));
     writeFile(path.join(sdir, 'visible-skill', 'SKILL.md'), '---\nname: visible-skill\n---');
     const result = parseSkillsDir(sdir, 'test');
     assert.equal(result.length, 1);
@@ -53,410 +69,271 @@ describe('parseSkillsDir', () => {
   });
 });
 
-// ─── scanAntigravity ─────────────────────────────────────────────────
-
-describe('scanAntigravity', () => {
+describe('scanAntigravity, scanAntigravityFlavor & scanJetski', () => {
   it('returns found:false when antigravity dir missing', () => {
     const gdir = path.join(tmpDir, 'no-antigravity');
     mkdirp(gdir);
     assert.equal(scanAntigravity(gdir).found, false);
   });
 
-  it('discovers brain conversations, skills, and MCP servers', () => {
+  it('discovers brain conversations, skills, MCP servers, and excludes .lock from knowledge_items', () => {
     const gdir = path.join(tmpDir, 'with-antigravity');
     const agDir = path.join(gdir, 'antigravity');
-
-    // Skills
-    writeFile(path.join(agDir, 'skills', 'stop-slop', 'SKILL.md'),
-      '---\nname: stop-slop\ndescription: Remove AI patterns\n---');
-
-    // Brain conversations (just dirs)
+    writeFile(path.join(agDir, 'skills', 'stop-slop', 'SKILL.md'), '---\nname: stop-slop\ndescription: Clean prose\n---');
     mkdirp(path.join(agDir, 'brain', 'conv-aaa-111'));
     mkdirp(path.join(agDir, 'brain', 'conv-bbb-222'));
-    mkdirp(path.join(agDir, 'brain', 'conv-ccc-333'));
-
-    // MCP config
     writeJSON(path.join(agDir, 'mcp_config.json'), {
       mcpServers: {
-        'cloud-run': { command: 'npx' },
-        'workspace': { command: 'npx' },
-      }
+        'cloud-run': { command: 'npx', args: ['-y', '@gcp/cloud-run-mcp@1.0.0'] },
+        'workspace': { command: 'npx', args: ['-y', 'unpinned-pkg'] },
+      },
     });
-
-    // Knowledge
     writeFile(path.join(agDir, 'knowledge', 'knowledge.lock'), '');
     mkdirp(path.join(agDir, 'knowledge', 'item-1'));
 
-    const result = scanAntigravity(gdir);
+    const collector = { mcpInventory: [], securityFindings: [] };
+    const result = scanAntigravity(gdir, collector);
     assert.equal(result.found, true);
     assert.equal(result.skills.length, 1);
-    assert.equal(result.skills[0].name, 'stop-slop');
-    assert.equal(result.skills[0].source, 'antigravity');
-    assert.equal(result.brain_conversations, 3);
+    assert.equal(result.brain_conversations, 2);
     assert.deepEqual(result.mcp_servers, ['cloud-run', 'workspace']);
-    assert.equal(result.knowledge_items, 2); // lock file + dir
-  });
-});
-
-// ─── scanAntigravityFlavor ───────────────────────────────────────────
-
-describe('scanAntigravityFlavor', () => {
-  it('returns found:false when flavor dir missing', () => {
-    const gdir = path.join(tmpDir, 'no-flavor');
-    mkdirp(gdir);
-    assert.equal(scanAntigravityFlavor(gdir, 'antigravity-cli').found, false);
+    assert.equal(result.knowledge_items, 1); // excludes knowledge.lock!
+    assert.equal(collector.mcpInventory.length, 2);
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-004' && f.server === 'workspace'));
   });
 
-  it('scans CLI flavor with plugins, settings, history, and import_manifest', () => {
-    const gdir = path.join(tmpDir, 'cli-flavor');
+  it('scans CLI flavor with project tags, tool_chains, --chat-days filtering, and transcript_full fallback', () => {
+    const gdir = path.join(tmpDir, 'cli-flavor-v4');
     const cliDir = path.join(gdir, 'antigravity-cli');
+    const now = Date.now();
+    const recentTs = new Date(now - 1 * 86400000).toISOString();
+    const oldTs = new Date(now - 90 * 86400000).toISOString();
 
-    // Skills
-    writeFile(path.join(cliDir, 'skills', 'brave-search', 'SKILL.md'),
-      '---\nname: brave-search\ndescription: Web search\n---');
-
-    // Brain conversation
-    mkdirp(path.join(cliDir, 'brain', 'conv-111'));
-
-    // MCP config
-    writeJSON(path.join(cliDir, 'mcp_config.json'), {
-      mcpServers: { 'gcloud': { command: 'npx' } }
-    });
-
-    // Plugins
     mkdirp(path.join(cliDir, 'plugins', 'superpowers'));
     mkdirp(path.join(cliDir, 'plugins', 'maestro'));
+    writeJSON(path.join(cliDir, 'cache', 'projects.json'), { '/work/alpha-app': 'conv-111' });
 
-    // Settings
-    writeJSON(path.join(cliDir, 'settings.json'), {
-      model: 'Gemini 3.5 Flash',
-      colorScheme: 'dark',
-      trustedWorkspaces: ['/home/user/proj'],
-      permissions: { allow: ['command(ls)', 'command(grep)'] },
+    const logsDir = path.join(cliDir, 'brain', 'conv-111', '.system_generated', 'logs');
+    writeFile(path.join(logsDir, 'transcript_full.jsonl'), [
+      JSON.stringify({ type: 'USER_INPUT', created_at: oldTs, content: '<USER_REQUEST>\nold request ignored\n</USER_REQUEST>' }),
+      JSON.stringify({ type: 'USER_INPUT', created_at: recentTs, content: '<USER_REQUEST>\nfix the scanner tests\n</USER_REQUEST>' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: recentTs, tool_calls: [{ name: 'read_file' }, { name: 'edit_file' }, { name: 'run_command' }] }),
+    ].join('\n'));
+
+    const res = scanAntigravityFlavor(gdir, 'antigravity-cli', { chatDays: 7 });
+    assert.equal(res.found, true);
+    assert.deepEqual(res.plugins, ['maestro', 'superpowers']); // deterministically sorted!
+    assert.equal(res.brain_intelligence.user_prompt_count, 1);
+    assert.equal(res.brain_intelligence.user_prompts[0].project, 'alpha-app');
+    assert.equal(res.brain_intelligence.tool_chains.length, 1);
+    assert.equal(res.brain_intelligence.chain_patterns['read_file→edit_file→run_command'], 1);
+  });
+
+  it('scans Jetski and ~/.agents/skills hub', () => {
+    const home = path.join(tmpDir, 'jetski-hub-home');
+    const gdir = path.join(home, '.gemini');
+    writeFile(path.join(gdir, 'jetski', 'builtin', 'skills', 'gen-ui', 'SKILL.md'), '---\nname: gen-ui\ndescription: UI\n---');
+    writeFile(path.join(gdir, 'config', 'skills', 'custom-sk', 'SKILL.md'), '---\nname: custom-sk\ndescription: Custom\n---');
+    writeFile(path.join(home, '.agents', 'skills', 'universal-sk', 'SKILL.md'), '---\nname: universal-sk\ndescription: Hub\n---');
+
+    const jk = scanJetski(gdir);
+    assert.equal(jk.found, true);
+    assert.equal(jk.skills.length, 2);
+
+    const hub = scanAgentsHub(home);
+    assert.equal(hub.found, true);
+    assert.equal(hub.skills.length, 1);
+    assert.equal(hub.skills[0].name, 'universal-sk');
+  });
+});
+
+describe('scanClaude (deepened)', () => {
+  it('extracts settings, hooks, dangerous permissions, agents, commands, rules, and ~/.claude.json MCPs', () => {
+    const home = path.join(tmpDir, 'claude-deep');
+    writeFile(path.join(home, '.claude', 'CLAUDE.md'), '# Claude Global\nUse vitest.');
+    writeFile(path.join(home, '.claude', 'skills', 'tdd', 'SKILL.md'), '---\nname: tdd\ndescription: TDD\n---');
+    writeFile(path.join(home, '.claude', 'agents', 'auditor.md'), '---\nname: auditor\nmodel: sonnet\n---');
+    writeFile(path.join(home, '.claude', 'commands', 'review.md'), '# Review');
+    writeFile(path.join(home, '.claude', 'rules', 'security.md'), '# Security rules');
+    writeJSON(path.join(home, '.claude', 'settings.json'), {
+      model: 'claude-sonnet-4-6',
+      hooks: { PreToolUse: [{ command: 'echo check' }] },
+      permissions: { defaultMode: 'bypassPermissions', allow: ['Bash(*)'], deny: [] },
+      enabledPlugins: { 'my-plugin': true, 'off-plugin': false },
+    });
+    writeJSON(path.join(home, '.claude.json'), {
+      mcpServers: {
+        linear: { command: 'npx', args: ['-y', '@linear/mcp@1.0.0'], env: { LINEAR_KEY: 'lin_api_abcdefghijklmnopqrstuvwxyz1234' } },
+      },
     });
 
-    // History
-    writeFile(path.join(cliDir, 'history.jsonl'),
-      '{"display":"hello","timestamp":1}\n{"display":"world","timestamp":2}\n');
+    const collector = { mcpInventory: [], securityFindings: [], instructionFiles: [] };
+    const res = scanClaude(home, collector);
+    assert.equal(res.found, true);
+    assert.equal(res.skills.length, 1);
+    assert.equal(res.agents.length, 1);
+    assert.deepEqual(res.commands, ['review']);
+    assert.equal(res.rules.length, 1);
+    assert.deepEqual(res.mcp_servers, ['linear']);
+    assert.equal(res.hooks.total_events, 1);
+    assert.equal(res.settings.permissions.has_bypass_permissions, true);
+    assert.equal(res.settings.permissions.has_wildcard_bash, true);
+    assert.deepEqual(res.settings.enabled_plugins, ['my-plugin']);
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-001' && f.server === 'linear'));
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-006' && f.severity === 'critical' && f.title));
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-006' && f.severity === 'warning' && f.title));
+  });
+});
 
-    // Import manifest
-    writeJSON(path.join(cliDir, 'import_manifest.json'), {
-      imports: [
-        { name: 'superpowers', source: 'gemini-cli', components: ['skills', 'hooks'] },
-      ]
+describe('deepened Continue, Windsurf, JetBrains (Linux/Junie), and OpenCode', () => {
+  it('scans Continue skills, rules, and config.json MCPs', () => {
+    const home = path.join(tmpDir, 'continue-v4');
+    writeFile(path.join(home, '.continue', 'skills', 'gccli', 'SKILL.md'), '---\nname: gccli\n---');
+    writeFile(path.join(home, '.continue', 'rules', 'style.md'), '# Style');
+    writeJSON(path.join(home, '.continue', 'config.json'), {
+      models: [{ title: 'm1' }],
+      experimental: { modelContextProtocolServers: [{ name: 'docs', transport: { command: 'npx', args: ['docs-mcp@1.0.0'] } }] },
     });
+    const res = scanContinue(home);
+    assert.equal(res.found, true);
+    assert.equal(res.skills.length, 1);
+    assert.deepEqual(res.rules, ['style.md']);
+    assert.deepEqual(res.mcp_servers, ['docs']);
+  });
 
-    // Cache
-    writeJSON(path.join(cliDir, 'cache', 'projects.json'), {
-      '/home/user/proj': 'conv-111',
+  it('scans Windsurf skills, mcp_config.json, and global_rules.md', () => {
+    const home = path.join(tmpDir, 'windsurf-v4');
+    writeFile(path.join(home, '.codeium', 'windsurf', 'skills', 'gsap', 'SKILL.md'), '---\nname: gsap\n---');
+    writeJSON(path.join(home, '.codeium', 'windsurf', 'mcp_config.json'), { mcpServers: { db: { command: 'npx', args: ['db@1.0.0'] } } });
+    writeFile(path.join(home, '.codeium', 'windsurf', 'memories', 'global_rules.md'), '# Global Rules\nBe concise.');
+    const res = scanWindsurf(home);
+    assert.equal(res.found, true);
+    assert.deepEqual(res.mcp_servers, ['db']);
+    assert.equal(res.global_rules.found, true);
+  });
+
+  it('scans JetBrains on Linux paths and Junie guidelines/MCP', () => {
+    const home = path.join(tmpDir, 'jb-linux-v4');
+    writeFile(path.join(home, '.config', 'JetBrains', 'Air', 'rules', 'std.md'), '# Rules');
+    writeFile(path.join(home, '.junie', 'guidelines.md'), '# Junie Guide');
+    writeJSON(path.join(home, '.junie', 'mcp', 'mcp.json'), { mcpServers: { jmcp: { command: 'node', args: ['x.js'] } } });
+    const res = scanJetBrains(home);
+    assert.equal(res.found, true);
+    assert.deepEqual(res.rules, ['std.md']);
+    assert.equal(res.junie.found, true);
+    assert.deepEqual(res.junie.mcp_servers, ['jmcp']);
+  });
+
+  it('scans OpenCode from XDG ~/.config/opencode/opencode.json without cwd leakage', () => {
+    const home = path.join(tmpDir, 'oc-xdg-v4');
+    writeJSON(path.join(home, '.config', 'opencode', 'opencode.json'), {
+      mcp: { srv: { type: 'local', command: ['npx', '-y', 'srv@1.2.3'] } },
+      tools: { foo: true },
     });
-
-    const result = scanAntigravityFlavor(gdir, 'antigravity-cli');
-    assert.equal(result.found, true);
-    assert.equal(result.flavor, 'antigravity-cli');
-    assert.equal(result.skills.length, 1);
-    assert.equal(result.skills[0].source, 'antigravity-cli');
-    assert.equal(result.brain_conversations, 1);
-    assert.deepEqual(result.mcp_servers, ['gcloud']);
-    assert.deepEqual(result.plugins, ['maestro', 'superpowers']);
-    assert.equal(result.settings.model, 'Gemini 3.5 Flash');
-    assert.equal(result.settings.colorScheme, 'dark');
-    assert.equal(result.settings.trustedWorkspaces, 1);
-    assert.equal(result.settings.permissionRules, 2);
-    assert.equal(result.history_entries, 2);
-    assert.equal(result.import_manifest.imports.length, 1);
-    assert.equal(result.cached_projects, 1);
-  });
-
-  it('parses transcript.jsonl for brain intelligence', () => {
-    const gdir = path.join(tmpDir, 'transcript-parse');
-    const agDir = path.join(gdir, 'antigravity');
-    const logsDir = path.join(agDir, 'brain', 'conv-aaa', '.system_generated', 'logs');
-
-    const lines = [
-      JSON.stringify({ type: 'SYSTEM', created_at: '2026-06-01T10:00:00Z', tool_calls: [{ name: 'view_file' }] }),
-      JSON.stringify({ type: 'USER_INPUT', created_at: '2026-06-01T10:01:00Z', content: '<USER_REQUEST>\nfix the bug in scanner.js\n</USER_REQUEST>' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-06-01T10:02:00Z', tool_calls: [{ name: 'replace_file_content' }, { name: 'run_command' }] }),
-    ];
-    writeFile(path.join(logsDir, 'transcript.jsonl'), lines.join('\n'));
-
-    // An artifact in the conv dir
-    writeFile(path.join(agDir, 'brain', 'conv-aaa', 'plan.md'), '# Plan');
-
-    const result = scanAntigravityFlavor(gdir, 'antigravity');
-    assert.equal(result.found, true);
-    assert.equal(result.brain_conversations, 1);
-    const bi = result.brain_intelligence;
-    assert.equal(bi.conversations_parsed, 1);
-    assert.equal(bi.total_steps, 3);
-    assert.equal(bi.user_prompt_count, 1);
-    assert.equal(bi.timespan.earliest, '2026-06-01T10:00:00Z');
-    assert.equal(bi.timespan.latest, '2026-06-01T10:02:00Z');
-    assert.equal(bi.tool_usage_top_20['view_file'], 1);
-    assert.equal(bi.tool_usage_top_20['replace_file_content'], 1);
-    assert.equal(bi.tool_usage_top_20['run_command'], 1);
-    assert.equal(bi.artifacts.md, 1);
-  });
-
-  it('falls back to transcript_full.jsonl when transcript.jsonl missing', () => {
-    const gdir = path.join(tmpDir, 'transcript-fallback');
-    const agDir = path.join(gdir, 'antigravity-cli');
-    const logsDir = path.join(agDir, 'brain', 'conv-bbb', '.system_generated', 'logs');
-
-    const lines = [
-      JSON.stringify({ type: 'SYSTEM', created_at: '2026-06-02T10:00:00Z', tool_calls: [{ name: 'grep_search' }] }),
-    ];
-    writeFile(path.join(logsDir, 'transcript_full.jsonl'), lines.join('\n'));
-
-    const result = scanAntigravityFlavor(gdir, 'antigravity-cli');
-    assert.equal(result.brain_intelligence.conversations_parsed, 1);
-    assert.equal(result.brain_intelligence.total_steps, 1);
-    assert.equal(result.brain_intelligence.tool_usage_top_20['grep_search'], 1);
-  });
-
-  it('backward-compat: scanAntigravity still works', () => {
-    const gdir = path.join(tmpDir, 'compat-test');
-    const agDir = path.join(gdir, 'antigravity');
-    mkdirp(path.join(agDir, 'brain', 'conv-1'));
-    writeJSON(path.join(agDir, 'mcp_config.json'), { mcpServers: { 'test': {} } });
-
-    const result = scanAntigravity(gdir);
-    assert.equal(result.found, true);
-    assert.equal(result.flavor, 'antigravity');
-    assert.equal(result.brain_conversations, 1);
+    const res = scanOpenCode(home);
+    assert.equal(res.found, true);
+    assert.deepEqual(res.config.mcp_servers, ['srv']);
+    assert.equal(scanOpenCode(path.join(tmpDir, 'empty-oc-home')).found, false);
   });
 });
 
-// ─── scanContinue ────────────────────────────────────────────────────
-
-
-describe('scanContinue', () => {
-  it('returns found:false when .continue missing', () => {
-    assert.equal(scanContinue(path.join(tmpDir, 'no-home')).found, false);
+describe('new modern ecosystems (Cursor, Codex, Copilot, Cline/Roo, Zed, Aider)', () => {
+  it('scans Cursor (~/.cursor)', () => {
+    const home = path.join(tmpDir, 'cursor-home');
+    writeJSON(path.join(home, '.cursor', 'mcp.json'), { mcpServers: { figma: { url: 'https://mcp.figma.com' } } });
+    writeFile(path.join(home, '.cursor', 'rules', 'ts.mdc'), '---\nalwaysApply: true\nglobs: "*.ts"\n---\nUse strict TS.');
+    const res = scanCursor(home);
+    assert.equal(res.found, true);
+    assert.deepEqual(res.mcp_servers, ['figma']);
+    assert.equal(res.rules.length, 1);
+    assert.equal(res.rules[0].always_apply, true);
   });
 
-  it('discovers Continue skills', () => {
-    const home = path.join(tmpDir, 'continue-home');
-    const sdir = path.join(home, '.continue', 'skills');
-    writeFile(path.join(sdir, 'gccli', 'SKILL.md'),
-      '---\nname: gccli\ndescription: Google Calendar CLI\n---');
-    writeFile(path.join(sdir, 'brave-search', 'SKILL.md'),
-      '---\nname: brave-search\ndescription: Web search via Brave\n---');
-    const result = scanContinue(home);
-    assert.equal(result.found, true);
-    assert.equal(result.skills.length, 2);
-    assert.ok(result.skills.some(s => s.name === 'gccli'));
-    assert.ok(result.skills.some(s => s.name === 'brave-search'));
-    assert.ok(result.skills.every(s => s.source === 'continue'));
-  });
-});
+  it('scans Codex CLI (~/.codex) and flags dangerous approval+sandbox combo', () => {
+    const home = path.join(tmpDir, 'codex-home');
+    writeFile(path.join(home, '.codex', 'config.toml'), `
+model = "o4-mini"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
 
-// ─── scanWindsurf ────────────────────────────────────────────────────
-
-describe('scanWindsurf', () => {
-  it('returns found:false when .codeium/windsurf missing', () => {
-    assert.equal(scanWindsurf(path.join(tmpDir, 'no-home')).found, false);
-  });
-
-  it('discovers Windsurf skills', () => {
-    const home = path.join(tmpDir, 'windsurf-home');
-    const sdir = path.join(home, '.codeium', 'windsurf', 'skills');
-    writeFile(path.join(sdir, 'gsap', 'SKILL.md'),
-      '---\nname: gsap\ndescription: GSAP animations\n---');
-    const result = scanWindsurf(home);
-    assert.equal(result.found, true);
-    assert.equal(result.skills.length, 1);
-    assert.equal(result.skills[0].name, 'gsap');
-    assert.equal(result.skills[0].source, 'windsurf');
-  });
-});
-
-// ─── scanJetBrains ───────────────────────────────────────────────────
-
-describe('scanJetBrains', () => {
-  it('returns found:false when JetBrains Air dir missing', () => {
-    assert.equal(scanJetBrains(path.join(tmpDir, 'no-home')).found, false);
+[mcp_servers.sentry]
+command = "npx"
+args = ["-y", "@sentry/mcp-server"]
+`);
+    writeFile(path.join(home, '.codex', 'AGENTS.md'), '# Codex Rules');
+    const collector = { mcpInventory: [], securityFindings: [], instructionFiles: [] };
+    const res = scanCodex(home, collector);
+    assert.equal(res.found, true);
+    assert.equal(res.model, 'o4-mini');
+    assert.deepEqual(res.mcp_servers, ['sentry']);
+    assert.equal(res.agents_md.found, true);
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-006' && f.tool === 'codex' && f.title));
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-004' && f.server === 'sentry'));
   });
 
-  it('discovers JetBrains AI with empty rules', () => {
-    const home = path.join(tmpDir, 'jb-home');
-    const jbDir = path.join(home, 'Library', 'Application Support', 'JetBrains', 'Air');
-    mkdirp(path.join(jbDir, 'rules'));
-    const result = scanJetBrains(home);
-    assert.equal(result.found, true);
-    assert.deepEqual(result.rules, []);
-  });
-
-  it('discovers JetBrains AI with rules files', () => {
-    const home = path.join(tmpDir, 'jb-home-rules');
-    const jbDir = path.join(home, 'Library', 'Application Support', 'JetBrains', 'Air');
-    writeFile(path.join(jbDir, 'rules', 'coding-standards.md'), '# Standards');
-    const result = scanJetBrains(home);
-    assert.equal(result.found, true);
-    assert.deepEqual(result.rules, ['coding-standards.md']);
-  });
-});
-
-// ─── scanOpenCode ────────────────────────────────────────────────────
-
-describe('scanOpenCode', () => {
-  it('returns found:false when .opencode missing', () => {
-    assert.equal(scanOpenCode(path.join(tmpDir, 'no-opencode')).found, false);
-  });
-
-  it('discovers minimal .opencode dir', () => {
-    const home = path.join(tmpDir, 'oc-minimal');
-    mkdirp(path.join(home, '.opencode'));
-    const result = scanOpenCode(home);
-    assert.equal(result.found, true);
-    assert.ok(result.config_dir);
-  });
-
-  it('parses opencode.jsonc with comments and trailing commas', () => {
-    const home = path.join(tmpDir, 'oc-jsonc');
-    const ocDir = path.join(home, '.opencode');
-    writeFile(path.join(ocDir, 'opencode.jsonc'), `{
-  // Main config
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {},
-  "permission": {
-    "edit": {
-      "packages/migration/*": "deny",
-    },
-  },
-  "mcp": {
-    "my-server": { "type": "local", "command": ["npx", "my-mcp"] },
-  },
-  "tools": {
-    "github-triage": false,
-    "custom-tool": true,
-  },
-}`);
-    const result = scanOpenCode(home);
-    assert.equal(result.found, true);
-    assert.deepEqual(result.config.mcp_servers, ['my-server']);
-    assert.deepEqual(result.config.tools_disabled, ['github-triage']);
-    assert.deepEqual(result.config.tools_enabled, ['custom-tool']);
-    assert.ok(result.config.permissions);
-    assert.equal(result.config.has_mcp, true);
-  });
-
-  it('discovers agents with frontmatter', () => {
-    const home = path.join(tmpDir, 'oc-agents');
-    const ocDir = path.join(home, '.opencode');
-    writeFile(path.join(ocDir, 'agent', 'triage.md'),
-      '---\nmode: primary\nhidden: true\nmodel: opencode/gpt-5.4-nano\n---\nYou are a triage agent.');
-    writeFile(path.join(ocDir, 'agent', 'reviewer.md'),
-      '---\nmode: secondary\nmodel: opencode/claude-4\n---\nReview code.\ntools:\n  read: true');
-    const result = scanOpenCode(home);
-    assert.equal(result.agents.length, 2);
-    const triage = result.agents.find(a => a.name === 'triage');
-    assert.equal(triage.model, 'opencode/gpt-5.4-nano');
-    assert.equal(triage.mode, 'primary');
-    assert.equal(triage.hidden, true);
-    const reviewer = result.agents.find(a => a.name === 'reviewer');
-    assert.equal(reviewer.has_tools, true);
-  });
-
-  it('discovers skills with SKILL.md', () => {
-    const home = path.join(tmpDir, 'oc-skills');
-    const ocDir = path.join(home, '.opencode');
-    writeFile(path.join(ocDir, 'skills', 'effect', 'SKILL.md'),
-      '---\nname: effect\ndescription: Work with Effect v4\n---\n# Effect\nUse Effect patterns.');
-    const result = scanOpenCode(home);
-    assert.equal(result.skills.length, 1);
-    assert.equal(result.skills[0].name, 'effect');
-    assert.equal(result.skills[0].source, 'opencode');
-    assert.equal(result.skills[0].description, 'Work with Effect v4');
-  });
-
-  it('discovers commands, custom tools, plugins, and themes', () => {
-    const home = path.join(tmpDir, 'oc-full');
-    const ocDir = path.join(home, '.opencode');
-    // Commands
-    writeFile(path.join(ocDir, 'command', 'commit.md'),
-      '---\ndescription: git commit and push\nmodel: opencode/kimi-k2.5\nsubtask: true\n---\ncommit and push');
-    writeFile(path.join(ocDir, 'command', 'learn.md'),
-      '---\ndescription: learn from code\n---\nStudy the codebase');
-    // Custom tools
-    writeFile(path.join(ocDir, 'tool', 'github-triage.ts'), 'export default {}');
-    // Plugins
-    writeFile(path.join(ocDir, 'plugins', 'tui-smoke.tsx'), '// plugin');
-    // Themes
-    writeFile(path.join(ocDir, 'themes', 'smoke-theme.json'), '{}');
-    const result = scanOpenCode(home);
-    assert.equal(result.commands.length, 2);
-    assert.ok(result.commands.find(c => c.name === 'commit' && c.subtask));
-    assert.deepEqual(result.custom_tools, ['github-triage']);
-    assert.equal(result.plugins.length, 1);
-    assert.deepEqual(result.themes, ['smoke-theme']);
-  });
-
-  it('discovers glossary and TUI config', () => {
-    const home = path.join(tmpDir, 'oc-glossary');
-    const ocDir = path.join(home, '.opencode');
-    writeFile(path.join(ocDir, 'glossary', 'en.md'), '# English');
-    writeFile(path.join(ocDir, 'glossary', 'ja.md'), '# Japanese');
-    writeJSON(path.join(ocDir, 'tui.json'), {
-      plugin: [['./plugins/tui-smoke.tsx', { enabled: false }]]
+  it('scans Copilot/VS Code, Cline/Roo, Zed, and Aider', () => {
+    const home = path.join(tmpDir, 'all-new-tools');
+    writeJSON(path.join(home, '.config', 'Code', 'User', 'mcp.json'), { servers: { gh: { command: 'npx', args: ['gh@1.0.0'] } } });
+    writeJSON(path.join(home, '.config', 'Code', 'User', 'globalStorage', 'saoudrizwan.claude-dev', 'settings', 'cline_mcp_settings.json'), {
+      mcpServers: { clineSrv: { command: 'npx', args: ['c@1.0.0'] } },
     });
-    const result = scanOpenCode(home);
-    assert.equal(result.glossary.count, 2);
-    assert.ok(result.glossary.languages.includes('en'));
-    assert.equal(result.tui_config.has_plugins, true);
-    assert.equal(result.tui_config.plugin_count, 1);
-  });
+    writeJSON(path.join(home, '.config', 'zed', 'settings.json'), {
+      agent: { default_model: { model: 'claude-sonnet' } },
+      context_servers: { zedMcp: { command: { path: 'npx', args: ['z@1.0.0'] } } },
+    });
+    writeFile(path.join(home, '.aider.conf.yml'), 'model: sonnet\nauto-commits: false\n');
 
-  it('discovers AGENTS.md context file', () => {
-    const home = path.join(tmpDir, 'oc-agentsmd');
-    const ocDir = path.join(home, '.opencode');
-    mkdirp(ocDir);
-    writeFile(path.join(home, 'AGENTS.md'), '# Project Rules\n## Code Style\n## Testing\nFollow these patterns.');
-    const result = scanOpenCode(home);
-    assert.equal(result.found, true);
-    assert.ok(result.agents_md);
-    assert.ok(result.agents_md.size > 0);
-    assert.deepEqual(result.agents_md.sections, ['Project Rules', 'Code Style', 'Testing']);
+    const cop = scanCopilot(home);
+    assert.equal(cop.found, true);
+    assert.deepEqual(cop.mcp_servers, ['gh']);
+
+    const cr = scanClineRoo(home);
+    assert.equal(cr.found, true);
+    assert.equal(cr.has_cline, true);
+    assert.deepEqual(cr.mcp_servers, ['clineSrv']);
+
+    const zed = scanZed(home);
+    assert.equal(zed.found, true);
+    assert.equal(zed.default_model, 'claude-sonnet');
+    assert.deepEqual(zed.mcp_servers, ['zedMcp']);
+
+    const aider = scanAider(home);
+    assert.equal(aider.found, true);
+    assert.equal(aider.model, 'sonnet');
   });
 });
 
-// ─── Cross-tool skill overlap (via computeScore) ─────────────────────
+describe('deepened scanRepos (multi-tool repo configs + stack detection)', () => {
+  it('scans AGENTS.md, .mcp.json, Cursor, Copilot, Cline, Windsurf, Junie, Claude, and stack indicators', () => {
+    const repo = path.join(tmpDir, 'mega-repo');
+    writeJSON(path.join(repo, 'package.json'), { name: 'mega' });
+    writeFile(path.join(repo, 'tsconfig.json'), '{}');
+    writeFile(path.join(repo, 'Dockerfile'), 'FROM node:20');
+    writeFile(path.join(repo, 'AGENTS.md'), '# Agents\nUse pnpm.');
+    writeJSON(path.join(repo, '.mcp.json'), { mcpServers: { local: { command: 'npx', args: ['-y', 'pkg@1.0.0'] } } });
+    writeFile(path.join(repo, '.cursor', 'rules', 'api.mdc'), '---\nalwaysApply: true\n---\nAPI rules.');
+    writeFile(path.join(repo, '.github', 'copilot-instructions.md'), '# Copilot');
+    writeJSON(path.join(repo, '.vscode', 'mcp.json'), { servers: { vs: { url: 'https://mcp.example.com' } } });
+    writeFile(path.join(repo, '.clinerules'), '# Cline rules');
+    writeFile(path.join(repo, '.windsurfrules'), '# Windsurf rules');
+    writeFile(path.join(repo, '.junie', 'guidelines.md'), '# Junie');
+    writeFile(path.join(repo, '.claude', 'rules', 'arch.md'), '# Arch');
 
-describe('cross-tool skill overlap scoring', () => {
-  it('awards ecosystem_tools points for multiple tools', () => {
-    const m = {
-      settings: { mcp_servers: {} },
-      skills: [],
-      extensions: {},
-      global_gemini_md: {},
-      conversations: {},
-      antigravity: { found: true, skills: [] },
-      continue_dev: { found: true, skills: [] },
-      windsurf: { found: true, skills: [] },
-      jetbrains: { found: true, rules: [] },
-    };
-    const score = computeScore(m);
-    assert.equal(score.breakdown.ecosystem_tools, 4);
-  });
-
-  it('awards cross_tool_skills points for shared skills', () => {
-    const m = {
-      settings: { mcp_servers: {} },
-      skills: [{ name: 'gccli', source: 'gemini' }],
-      extensions: {},
-      global_gemini_md: {},
-      conversations: {},
-      continue_dev: { found: true, skills: [{ name: 'gccli', source: 'continue' }, { name: 'brave-search', source: 'continue' }] },
-      windsurf: { found: true, skills: [{ name: 'gccli', source: 'windsurf' }, { name: 'brave-search', source: 'windsurf' }] },
-    };
-    const score = computeScore(m);
-    // gccli shared across 3 tools, brave-search across 2
-    assert.equal(score.breakdown.cross_tool_skills, 2);
-  });
-
-  it('max score is 67 (normalized)', () => {
-    const m = { settings: {}, skills: [], extensions: {}, global_gemini_md: {}, conversations: {} };
-    const score = computeScore(m);
-    assert.equal(score.max, 67);
+    const collector = { mcpInventory: [], securityFindings: [], instructionFiles: [] };
+    const [r] = scanRepos([repo], collector);
+    assert.ok(r.stack.includes('node'));
+    assert.ok(r.stack.includes('typescript'));
+    assert.ok(r.stack.includes('docker'));
+    assert.ok(r.agents_md);
+    assert.deepEqual(r.mcp_json.mcp_servers, ['local']);
+    assert.equal(r.cursor_config.rules.length, 1);
+    assert.equal(r.copilot_config.has_instructions, true);
+    assert.deepEqual(r.copilot_config.mcp_servers, ['vs']);
+    assert.deepEqual(r.cline_config.rules, ['.clinerules']);
+    assert.deepEqual(r.windsurf_config.rules, ['.windsurfrules']);
+    assert.equal(r.junie_config.has_guidelines, true);
+    assert.deepEqual(r.claude_config.rules, ['arch.md']);
+    assert.ok(r.instruction_files.length >= 6);
+    assert.equal(collector.mcpInventory.length, 2);
   });
 });

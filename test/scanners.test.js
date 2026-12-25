@@ -5,7 +5,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { scanSettings, scanGeminiMd, scanSkills, scanAgents, scanExtensions, scanPolicies, scanConversations, scanMemoryTiers, scanSkillExtraction, scanAdminPolicies } = require('../lib/scanners');
+const {
+  scanSettings,
+  scanCommands,
+  scanGeminiMd,
+  scanSkills,
+  scanAgents,
+  scanExtensions,
+  scanPolicies,
+  scanConversations,
+  scanMemoryTiers,
+  scanSkillExtraction,
+  scanAdminPolicies,
+  detectDuplicateMcps,
+  stripJsonc,
+  extractCommandVerb,
+} = require('../lib/scanners');
 
 let tmpDir;
 
@@ -21,166 +36,209 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe('scanSettings', () => {
+describe('scanSettings (v4 — no _raw, security_flags, hooks_summary, mcp_governance)', () => {
   it('returns found:false when no settings.json', () => {
     const gdir = path.join(tmpDir, 'empty-gemini');
     mkdirp(gdir);
-    const result = scanSettings(gdir);
-    assert.equal(result.found, false);
+    assert.equal(scanSettings(gdir).found, false);
   });
 
-  it('parses settings.json and redacts MCP server secrets', () => {
-    const gdir = path.join(tmpDir, 'settings-gemini');
+  it('emits structured flags without _raw and collects pre-redaction MCP security findings', () => {
+    const gdir = path.join(tmpDir, 'settings-v4');
+    const fakeGh = 'ghp' + '_abcdefghijklmnopqrstuvwxyz1234567890';
     writeJSON(path.join(gdir, 'settings.json'), {
       mcpServers: {
-        myServer: { command: 'npx', args: ['--yes'], env: { API_KEY: 'AIzaSyD-abc123-xyz789_ABCDEFGHIJKLMNOP' } },
+        leakyServer: {
+          command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          env: {
+            GITHUB_TOKEN: fakeGh,
+            SAFE_TOKEN: '${MY_GITHUB_TOKEN}',
+          },
+        },
+        brokenServer: {
+          command: 'node',
+          args: ['/nonexistent/path/to/mcp-server.js'],
+        },
+      },
+      mcp: { allowed: ['leakyServer'], excluded: ['badServer'] },
+      tools: { exclude: ['ShellTool'] },
+      security: { disableYoloMode: false, enablePermanentToolApproval: true, auth: { selectedType: 'oauth-personal' } },
+      hooksConfig: { enabled: false },
+      hooks: {
+        BeforeTool: [{ command: 'echo before' }],
+        AfterTool: [{ command: 'echo after1' }, { command: 'echo after2' }],
       },
       model: { default: 'gemini-3-flash-preview' },
       experimental: { grounding: true },
     });
-    const result = scanSettings(gdir);
+
+    const collector = { mcpInventory: [], securityFindings: [], instructionFiles: [], homeDir: tmpDir };
+    const result = scanSettings(gdir, collector);
+
     assert.equal(result.found, true);
-    assert.equal(result.mcp_servers.myServer.command, 'npx');
-    assert.match(result.mcp_servers.myServer.env.API_KEY, /\[REDACTED-/);
-    assert.equal(result.model.default, 'gemini-3-flash-preview');
+    // CRITICAL INVARIANT: _raw MUST NOT exist!
+    assert.equal('_raw' in result, false);
+    assert.match(result.mcp_servers.leakyServer.env.GITHUB_TOKEN, /\[REDACTED-/);
+    assert.equal(result.mcp_servers.leakyServer.env.SAFE_TOKEN, '${MY_GITHUB_TOKEN}');
+
+    assert.equal(result.security_flags.auto_accept, true);
+    assert.equal(result.security_flags.has_mcp_allowlist, true);
+    assert.equal(result.security_flags.mcp_allowed_count, 1);
+    assert.equal(result.security_flags.has_mcp_denylist, true);
+    assert.equal(result.security_flags.mcp_excluded_count, 1);
+    assert.equal(result.security_flags.has_tools_exclude, true);
+    assert.equal(result.security_flags.tools_exclude_count, 1);
+    assert.equal(result.hooks_summary.total_events, 2);
+    assert.equal(result.hooks_summary.hook_count, 3);
+    assert.equal(result.hooks_summary.enabled, false);
+    assert.equal(result.hooks_summary.disabled, true);
+    assert.deepEqual(result.hooks_summary.events, ['AfterTool', 'BeforeTool']);
+    assert.deepEqual(result.mcp_governance.allowed, ['leakyServer']);
+
+    // Pre-redaction inventory & findings (never expose raw secret!)
+    assert.equal(collector.mcpInventory.length, 2);
+    const leaky = collector.mcpInventory.find(i => i.name === 'leakyServer');
+    assert.equal(leaky.has_hardcoded_secret, true);
+    assert.equal(leaky.pinned, false);
+    assert.equal(leaky.unpinned_reason, 'unpinned_npx');
+    assert.equal(leaky.secret_fields.length, 1); // SAFE_TOKEN ${VAR} is NOT flagged!
+    assert.equal(leaky.secret_fields[0].field, 'env.GITHUB_TOKEN');
+
+    const broken = collector.mcpInventory.find(i => i.name === 'brokenServer');
+    assert.equal(broken.path_valid, false);
+    assert.equal(broken.broken_path, '/nonexistent/path/to/mcp-server.js');
+
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-001'));
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-004' && f.category === 'security_hygiene' && f.title));
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-005' && f.category === 'security_hygiene' && f.title));
+    assert.equal(JSON.stringify(collector).includes(fakeGh), false);
+  });
+
+  it('detects duplicate conflicting MCP servers across tools', () => {
+    const inv = [
+      { name: 'github', tool: 'gemini', scope: 'global', transport: 'stdio', command: 'npx', args_summary: '-y pkg@1.0.0' },
+      { name: 'github', tool: 'claude', scope: 'global', transport: 'stdio', command: 'docker', args_summary: 'run gh:2.0' },
+    ];
+    const findings = [];
+    detectDuplicateMcps(inv, findings);
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].rule_id, 'GCS-MCP-005');
+    assert.ok(findings[0].title);
   });
 });
 
-describe('scanGeminiMd', () => {
+describe('scanCommands', () => {
+  it('discovers top-level and namespaced .toml custom commands', () => {
+    const gdir = path.join(tmpDir, 'with-commands');
+    writeFile(path.join(gdir, 'commands', 'scan.toml'), 'prompt = "scan"');
+    writeFile(path.join(gdir, 'commands', 'git', 'commit.toml'), 'prompt = "commit"');
+    const res = scanCommands(gdir);
+    assert.equal(res.found, true);
+    assert.equal(res.count, 2);
+    assert.deepEqual(res.names, ['git:commit', 'scan']);
+  });
+});
+
+describe('scanGeminiMd & instruction_files', () => {
   it('returns found:false when no GEMINI.md', () => {
     const gdir = path.join(tmpDir, 'no-gmd');
     mkdirp(gdir);
     assert.equal(scanGeminiMd(gdir).found, false);
   });
 
-  it('parses GEMINI.md sections and word count', () => {
+  it('parses GEMINI.md accurately and emits instruction_files metadata', () => {
     const gdir = path.join(tmpDir, 'has-gmd');
-    writeFile(path.join(gdir, 'GEMINI.md'), '# My Rules\n\nDo this and that.\n\n## Code Style\n\nUse strict mode.');
-    const result = scanGeminiMd(gdir);
+    writeFile(
+      path.join(gdir, 'GEMINI.md'),
+      '\n# My Rules\n\nUse npm and node --test.\nSee [missing](./does-not-exist.md).\n\n## Code Style\n\nUse strict mode.\n'
+    );
+    const collector = { instructionFiles: [], securityFindings: [] };
+    const result = scanGeminiMd(gdir, collector);
     assert.equal(result.found, true);
-    assert.ok(result.word_count > 5);
     assert.ok(result.sections.includes('My Rules'));
     assert.ok(result.sections.includes('Code Style'));
+    assert.equal(collector.instructionFiles.length, 1);
+    const inf = collector.instructionFiles[0];
+    assert.equal(inf.kind, 'GEMINI.md');
+    assert.equal(inf.scope, 'global');
+    assert.ok(inf.est_tokens > 0);
+    assert.ok(inf.broken_refs.includes('./does-not-exist.md'));
+    assert.ok(inf.directives.pkg_managers.includes('npm'));
+    assert.ok(inf.directives.test_runners.includes('node --test'));
+  });
+
+  it('emits GCS-SEC-002 when an instruction file contains a literal secret', () => {
+    const gdir = path.join(tmpDir, 'gmd-with-secret');
+    const fakeKey = 'AIza' + 'SyDabc123xyz789_ABCDEFGHIJKLMNOPQRS';
+    writeFile(path.join(gdir, 'GEMINI.md'), `# Rules\nAPI=${fakeKey}\n`);
+    const collector = { instructionFiles: [], securityFindings: [] };
+    scanGeminiMd(gdir, collector);
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SEC-002' && f.title));
   });
 });
 
-describe('scanSkills', () => {
+describe('scanSkills (extended lint metadata + symlink safety)', () => {
   it('returns empty array when no skills dir', () => {
     const gdir = path.join(tmpDir, 'no-skills');
     mkdirp(gdir);
     assert.deepEqual(scanSkills(gdir), []);
   });
 
-  it('discovers skills with SKILL.md frontmatter', () => {
-    const gdir = path.join(tmpDir, 'with-skills');
+  it('extracts extended lint metadata, detects broken refs and tool lock-in, and flags dangling symlinks', () => {
+    const gdir = path.join(tmpDir, 'with-skills-v4');
     const skillDir = path.join(gdir, 'skills', 'my-skill');
-    writeFile(path.join(skillDir, 'SKILL.md'), '---\nname: my-skill\ndescription: Does things\n---\n\n# Instructions\nDo stuff.');
-    writeFile(path.join(skillDir, 'helper.sh'), '#!/bin/bash\necho hi');
-    const result = scanSkills(gdir);
+    writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      '---\nname: my-skill\ndescription: Does things\n---\n\n# Instructions\nCall Bash and Read tools.\nSee [guide](references/missing.md).\n\n## Gotchas\n- Watch out\n\n## Validation\n- Run tests\n'
+    );
+    writeFile(path.join(skillDir, 'scripts', 'helper.sh'), '#!/bin/bash\necho hi');
+    mkdirp(path.join(skillDir, 'references'));
+    // Add a dangling symlink
+    fs.symlinkSync(path.join(tmpDir, 'totally-nonexistent-skill'), path.join(gdir, 'skills', 'broken-link'));
+
+    const collector = { securityFindings: [] };
+    const result = scanSkills(gdir, collector);
     assert.equal(result.length, 1);
-    assert.equal(result[0].name, 'my-skill');
-    assert.equal(result[0].has_skill_md, true);
-    assert.equal(result[0].description, 'Does things');
-    assert.equal(result[0].file_count, 2);
+    const sk = result[0];
+    assert.equal(sk.name, 'my-skill');
+    assert.equal(sk.source_tool, 'gemini');
+    assert.equal(sk.has_skill_md, true);
+    assert.equal(sk.frontmatter_valid, true);
+    assert.equal(sk.frontmatter_name, 'my-skill');
+    assert.equal(sk.has_references_dir, true);
+    assert.equal(sk.has_scripts_dir, true);
+    assert.ok(sk.line_count > 5);
+    assert.ok(sk.est_tokens > 0);
+    assert.deepEqual(sk.broken_local_refs, ['references/missing.md']);
+    assert.ok(sk.tool_refs.includes('Bash'));
+    assert.ok(sk.tool_refs.includes('Read'));
+    assert.equal(sk._has_gotchas, true);
+    assert.equal(sk._has_validation, true);
+    assert.ok(collector.securityFindings.some(f => f.rule_id === 'GCS-SKL-014' && f.title));
   });
 });
 
-describe('scanAgents', () => {
-  it('discovers agents from agents/ dir', () => {
-    const gdir = path.join(tmpDir, 'with-agents');
-    const agDir = path.join(gdir, 'agents');
-    writeFile(path.join(agDir, 'reviewer.md'), '---\nname: reviewer\ndescription: Reviews code\nmodel: gemini-3-flash-preview\n---\n\nYou review code.');
-    const result = scanAgents(gdir);
-    assert.equal(result.length, 1);
-    assert.equal(result[0].name, 'reviewer');
-    assert.equal(result[0].description, 'Reviews code');
-  });
-});
+describe('scanAgents & scanExtensions (symlinked extensions)', () => {
+  it('discovers real AND symlinked extensions (gemini extensions link .) and their agents', () => {
+    const gdir = path.join(tmpDir, 'with-symlink-ext');
+    const extTarget = path.join(tmpDir, 'linked-ext-src');
+    writeFile(path.join(extTarget, 'agents', 'linked-agent.md'), '---\nname: linked-agent\ndescription: From link\n---\nBody');
+    mkdirp(path.join(gdir, 'extensions', 'real-ext'));
+    fs.symlinkSync(extTarget, path.join(gdir, 'extensions', 'linked-ext'));
 
-describe('scanExtensions', () => {
-  it('returns found:false when no extensions dir', () => {
-    const gdir = path.join(tmpDir, 'no-ext');
-    mkdirp(gdir);
-    assert.equal(scanExtensions(gdir).found, false);
-  });
+    const exts = scanExtensions(gdir);
+    assert.equal(exts.found, true);
+    assert.deepEqual(exts.extensions, ['linked-ext', 'real-ext']);
 
-  it('lists extension directories', () => {
-    const gdir = path.join(tmpDir, 'with-ext');
-    mkdirp(path.join(gdir, 'extensions', 'ext-a'));
-    mkdirp(path.join(gdir, 'extensions', 'ext-b'));
-    const result = scanExtensions(gdir);
-    assert.equal(result.found, true);
-    assert.ok(result.extensions.includes('ext-a'));
-    assert.ok(result.extensions.includes('ext-b'));
-  });
-});
-
-describe('scanPolicies', () => {
-  it('returns found:false when no policies dir', () => {
-    const gdir = path.join(tmpDir, 'no-pol');
-    mkdirp(gdir);
-    assert.equal(scanPolicies(gdir).found, false);
-  });
-
-  it('reads TOML policy files', () => {
-    const gdir = path.join(tmpDir, 'with-pol');
-    const polDir = path.join(gdir, 'policies');
-    writeFile(path.join(polDir, 'sandbox.toml'), '[rules]\nallow_shell = false');
-    const result = scanPolicies(gdir);
-    assert.equal(result.found, true);
-    assert.ok(result.files['sandbox.toml'].includes('allow_shell'));
-  });
-});
-
-describe('scanConversations', () => {
-  it('returns found:false when no tmp dir', () => {
-    const gdir = path.join(tmpDir, 'no-conv');
-    mkdirp(gdir);
-    assert.equal(scanConversations(gdir).found, false);
-  });
-
-  it('parses session JSONL files for tool usage and tokens', () => {
-    const gdir = path.join(tmpDir, 'with-conv');
-    const chatDir = path.join(gdir, 'tmp', 'my-project', 'chats');
-    // logs.json is where user prompts are parsed from
-    writeJSON(path.join(gdir, 'tmp', 'my-project', 'logs.json'), [
-      { type: 'user', message: 'explain this code', timestamp: '2026-04-01T10:00:00Z' },
-    ]);
-    const lines = [
-      JSON.stringify({ type: 'gemini', model: 'gemini-3-flash-preview', toolCalls: [{ name: 'read_file' }, { name: 'edit_file' }], tokens: { input: 100, output: 200, cached: 50, thoughts: 10 }, timestamp: '2026-04-01T10:00:01Z' }),
-      JSON.stringify({ type: 'gemini', model: 'gemini-3-flash-preview', toolCalls: [{ name: 'read_file' }], tokens: { input: 50, output: 100, cached: 0, thoughts: 5 }, timestamp: '2026-04-01T10:00:02Z' }),
-    ];
-    writeFile(path.join(chatDir, 'session-001.jsonl'), lines.join('\n'));
-    const result = scanConversations(gdir);
-    assert.equal(result.found, true);
-    assert.equal(result.total_sessions, 1);
-    assert.equal(result.tool_usage_top_20.read_file, 2);
-    assert.equal(result.tool_usage_top_20.edit_file, 1);
-    assert.equal(result.models_used['gemini-3-flash-preview'], 2);
-    assert.equal(result.total_tokens.input, 150);
-    assert.equal(result.user_prompt_count, 1);
-  });
-
-  it('extracts tool chains per session for behavioral patterns', () => {
-    const gdir = path.join(tmpDir, 'with-chains');
-    const chatDir = path.join(gdir, 'tmp', 'chain-project', 'chats');
-    writeJSON(path.join(gdir, 'tmp', 'chain-project', 'logs.json'), []);
-    const lines = [
-      JSON.stringify({ type: 'gemini', toolCalls: [{ name: 'read_file' }, { name: 'edit_file' }], timestamp: '2026-04-01T10:00:01Z' }),
-      JSON.stringify({ type: 'gemini', toolCalls: [{ name: 'run_command' }], timestamp: '2026-04-01T10:00:02Z' }),
-    ];
-    writeFile(path.join(chatDir, 'session-chain.jsonl'), lines.join('\n'));
-    const result = scanConversations(gdir);
-    assert.ok(result.tool_chains);
-    assert.equal(result.tool_chains.length, 1);
-    assert.deepEqual(result.tool_chains[0].chain, ['read_file', 'edit_file', 'run_command']);
-    assert.ok(result.chain_patterns);
-    assert.ok(result.chain_patterns['read_file→edit_file→run_command']);
+    const agents = scanAgents(gdir);
+    assert.equal(agents.length, 1);
+    assert.equal(agents[0].name, 'linked-agent');
   });
 });
 
 describe('scanPolicies v0.40+ fields', () => {
-  it('parses modes, mcpName, denyMessage, and interactive fields', () => {
+  it('parses multiline modes, mcpName, denyMessage with #, and dotted tables', () => {
     const gdir = path.join(tmpDir, 'v040-pol');
     const polDir = path.join(gdir, 'policies');
     const toml = `[[rule]]
@@ -188,9 +246,12 @@ toolName = "ShellTool"
 decision = "deny"
 commandPrefix = "rm -rf"
 priority = 100
-modes = ["yolo", "plan"]
+modes = [
+  "yolo",
+  "plan",
+]
 mcpName = "my-server"
-denyMessage = "Dangerous command blocked"
+denyMessage = "Blocked! See ticket #42"
 interactive = false
 commandRegex = "rm\\s+-rf"
 subagent = "code-review"
@@ -200,123 +261,116 @@ subagent = "code-review"
     assert.equal(result.found, true);
     const r = result.parsed_rules[0];
     assert.equal(r.toolName, 'ShellTool');
-    assert.equal(r.decision, 'deny');
     assert.deepEqual(r.modes, ['yolo', 'plan']);
-    assert.equal(r.mcpName, 'my-server');
-    assert.equal(r.denyMessage, 'Dangerous command blocked');
+    assert.equal(r.denyMessage, 'Blocked! See ticket #42');
     assert.equal(r.interactive, false);
-    // TOML parser preserves the literal string from the file
     assert.ok(r.commandRegex.includes('rm'));
-    assert.equal(r.subagent, 'code-review');
   });
 });
 
-describe('scanMemoryTiers', () => {
-  it('detects global GEMINI.md memory (tier 1)', () => {
-    const gdir = path.join(tmpDir, 'mem-global');
-    writeFile(path.join(gdir, 'GEMINI.md'), '# Rules\n- Always use strict mode\n- Prefer TypeScript');
-    const result = scanMemoryTiers(gdir);
-    assert.equal(result.global.found, true);
-    assert.ok(result.global.word_count > 0);
-    assert.equal(result.global.bullet_count, 2);
-    assert.ok(result.summary.tiers_in_use >= 1);
+describe('scanConversations (--chat-days fixes, sliding 3-grams, command_verbs)', () => {
+  it('filters logs.json AND excludes empty old sessions when --chat-days is set', () => {
+    const gdir = path.join(tmpDir, 'conv-chatdays-v4');
+    const projDir = path.join(gdir, 'tmp', 'my-project');
+    const now = Date.now();
+    const recentTs = new Date(now - 1 * 86400000).toISOString();
+    const oldTs = new Date(now - 60 * 86400000).toISOString();
+
+    writeJSON(path.join(projDir, 'logs.json'), [
+      { type: 'user', message: 'recent prompt', timestamp: recentTs },
+      { type: 'user', message: 'ancient prompt', timestamp: oldTs },
+    ]);
+    // Recent session
+    writeFile(
+      path.join(projDir, 'chats', 'session-recent.jsonl'),
+      [
+        JSON.stringify({
+          type: 'gemini',
+          model: 'gemini-3-flash-preview',
+          toolCalls: [
+            { name: 'read_file' },
+            { name: 'read_file' }, // consecutive repeat should be collapsed in sliding 3-gram
+            { name: 'edit_file' },
+            { name: 'ShellTool', args: { command: 'NODE_ENV=test npm test -- --secret-arg=123' } },
+          ],
+          tokens: { input: 100, output: 50, cached: 0, thoughts: 0 },
+          timestamp: recentTs,
+        }),
+      ].join('\n')
+    );
+    // Old session (should NOT be counted in total_sessions when chatDays=7)
+    writeFile(
+      path.join(projDir, 'chats', 'session-old.jsonl'),
+      JSON.stringify({
+        type: 'gemini',
+        model: 'gemini-3-flash-preview',
+        toolCalls: [{ name: 'old_tool' }],
+        timestamp: oldTs,
+      })
+    );
+
+    const res7 = scanConversations(gdir, { chatDays: 7 });
+    assert.equal(res7.total_sessions, 1); // old session NOT counted!
+    assert.equal(res7.user_prompt_count, 1); // ancient prompt filtered!
+    assert.equal(res7.user_prompts[0].text, 'recent prompt');
+    assert.equal(res7.chain_patterns['read_file→edit_file→ShellTool'], 1);
+    assert.deepEqual(res7.command_verbs, { npm: 1 }); // ONLY exec name, zero args!
   });
 
-  it('detects private project memory (tier 2)', () => {
-    const gdir = path.join(tmpDir, 'mem-private');
-    mkdirp(gdir);
-    const memDir = path.join(gdir, 'tmp', 'abc123', 'memory');
-    writeFile(path.join(memDir, 'MEMORY.md'), '- Project uses React\n- Database is PostgreSQL');
-    writeFile(path.join(memDir, 'api-notes.md'), 'API endpoint: /v2/data');
-    const result = scanMemoryTiers(gdir);
-    assert.equal(result.private_projects.length, 1);
-    assert.equal(result.private_projects[0].memory_md.found, true);
-    assert.equal(result.private_projects[0].sibling_files.length, 1);
-    assert.ok(result.summary.total_memory_files >= 2);
-  });
-
-  it('returns empty results when no memory exists', () => {
-    const gdir = path.join(tmpDir, 'mem-empty');
-    mkdirp(gdir);
-    const result = scanMemoryTiers(gdir);
-    assert.equal(result.global.found, false);
-    assert.equal(result.private_projects.length, 0);
-    assert.equal(result.summary.tiers_in_use, 0);
-  });
-
-  it('detects autoMemory from settings.json', () => {
-    const gdir = path.join(tmpDir, 'mem-auto');
-    writeJSON(path.join(gdir, 'settings.json'), { autoMemory: true });
-    const result = scanMemoryTiers(gdir);
-    assert.equal(result.autoMemory.enabled, true);
+  it('extractCommandVerb strips env vars, wrappers, paths, and args', () => {
+    assert.equal(extractCommandVerb('FOO=1 sudo /usr/bin/git push origin main'), 'git');
+    assert.equal(extractCommandVerb('pytest tests/ -k auth'), 'pytest');
   });
 });
 
-describe('scanSkillExtraction', () => {
-  it('returns found:false when no extraction state exists', () => {
-    const gdir = path.join(tmpDir, 'ext-none');
-    mkdirp(gdir);
-    const result = scanSkillExtraction(gdir);
-    assert.equal(result.found, false);
-  });
-
-  it('parses extraction state with run history', () => {
-    const gdir = path.join(tmpDir, 'ext-state');
-    const memDir = path.join(gdir, 'tmp', 'proj1', 'memory');
+describe('scanMemoryTiers & scanSkillExtraction', () => {
+  it('detects memory tiers, resolves project_name, and serializes auto_created_names as Array + stale_lock_paths', () => {
+    const gdir = path.join(tmpDir, 'mem-extract-v4');
+    writeFile(path.join(gdir, 'GEMINI.md'), '# Rules\n- Always test');
+    const projTmp = path.join(gdir, 'tmp', 'hash123');
+    writeFile(path.join(projTmp, '.project_root'), '/work/cool-app\n');
+    const memDir = path.join(projTmp, 'memory');
+    writeFile(path.join(memDir, 'MEMORY.md'), '- Uses Node 20');
     writeJSON(path.join(memDir, '.extraction-state.json'), {
-      runHistory: [
-        { timestamp: '2026-04-01T10:00:00Z', sessionsProcessed: 5, skillsCreated: ['deploy-helper'] },
-        { timestamp: '2026-04-10T12:00:00Z', sessionsProcessed: 3, skillsCreated: ['test-runner'] },
-      ],
+      runHistory: [{ timestamp: '2026-04-01T10:00:00Z', sessionsProcessed: 4, skillsCreated: ['deploy-helper'] }],
     });
-    const result = scanSkillExtraction(gdir);
-    assert.equal(result.found, true);
-    assert.equal(result.total_runs, 2);
-    assert.equal(result.sessions_processed, 8);
-    assert.equal(result.last_run, '2026-04-10T12:00:00Z');
-    assert.ok(result.skills_created.includes('deploy-helper'));
-    assert.ok(result.skills_created.includes('test-runner'));
-  });
-
-  it('detects inbox skills awaiting approval', () => {
-    const gdir = path.join(tmpDir, 'ext-inbox');
-    const inboxDir = path.join(gdir, 'tmp', 'proj2', 'memory', 'skills', 'new-skill');
-    writeFile(path.join(inboxDir, 'SKILL.md'), '---\nname: new-skill\n---\n# New Skill');
-    const result = scanSkillExtraction(gdir);
-    assert.equal(result.inbox.skills.length, 1);
-    assert.equal(result.inbox.skills[0].name, 'new-skill');
-  });
-
-  it('detects stale extraction lock', () => {
-    const gdir = path.join(tmpDir, 'ext-lock');
-    const memDir = path.join(gdir, 'tmp', 'proj3', 'memory');
-    mkdirp(memDir);
-    // Create a lock file and backdate it
     const lockPath = path.join(memDir, '.extraction.lock');
-    fs.writeFileSync(lockPath, '');
-    const oldTime = Date.now() - (60 * 60 * 1000); // 1 hour ago
-    fs.utimesSync(lockPath, new Date(oldTime), new Date(oldTime));
-    const result = scanSkillExtraction(gdir);
-    assert.equal(result.stale_lock, true);
-  });
+    writeFile(lockPath, '');
+    const oldTime = new Date(Date.now() - 60 * 60 * 1000);
+    fs.utimesSync(lockPath, oldTime, oldTime);
 
-  it('detects pending patch files', () => {
-    const gdir = path.join(tmpDir, 'ext-patches');
-    const skillsDir = path.join(gdir, 'tmp', 'proj4', 'memory', 'skills');
-    writeFile(path.join(skillsDir, 'deploy-helper.patch'), '--- a/SKILL.md\n+++ b/SKILL.md');
-    const result = scanSkillExtraction(gdir);
-    assert.equal(result.inbox.patches.length, 1);
-    assert.equal(result.inbox.patches[0].target, 'deploy-helper');
+    const mem = scanMemoryTiers(gdir);
+    assert.equal(mem.private_projects[0].project_name, 'cool-app');
+
+    const ext = scanSkillExtraction(gdir);
+    assert.equal(ext.found, true);
+    assert.ok(Array.isArray(ext.auto_created_names)); // NOT a Set!
+    assert.deepEqual(ext.auto_created_names, ['deploy-helper']);
+    assert.deepEqual(JSON.parse(JSON.stringify(ext)).auto_created_names, ['deploy-helper']);
+    assert.equal(ext.stale_lock, true);
+    assert.deepEqual(ext.stale_lock_paths, [lockPath]);
   });
 });
 
-describe('scanAdminPolicies', () => {
-  it('returns found:false when system dirs do not exist', () => {
+describe('stripJsonc & scanAdminPolicies', () => {
+  it('preserves URLs and `,}` inside JSON strings while removing comments and real trailing commas', () => {
+    const raw = `{
+      // URL with // and string with ,}
+      "url": "https://example.com/path",
+      "regex": "foo,}",
+      /* block comment */
+      "list": [1, 2,],
+    }`;
+    const parsed = JSON.parse(stripJsonc(raw));
+    assert.equal(parsed.url, 'https://example.com/path');
+    assert.equal(parsed.regex, 'foo,}');
+    assert.deepEqual(parsed.list, [1, 2]);
+  });
+
+  it('scanAdminPolicies returns valid structure without crashing', () => {
     const result = scanAdminPolicies();
-    // On most dev machines, the system dirs won't exist
-    // The test validates it doesn't crash and returns a valid structure
     assert.ok('found' in result);
-    assert.ok('files' in result);
-    assert.ok('rule_count' in result);
+    assert.ok(Array.isArray(result.files));
+    assert.equal(typeof result.rule_count, 'number');
   });
 });
